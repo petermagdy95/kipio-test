@@ -129,10 +129,7 @@ function Get-FolderLogSelection {
         }
     }
 
-    $sorted = @($pool | Sort-Object LastWriteTimeUtc -Descending)
-    $newestUtc = $sorted[0].LastWriteTimeUtc
-    $cutoffUtc = $newestUtc.AddHours(-36)
-    $selected = @($sorted | Where-Object { $_.LastWriteTimeUtc -ge $cutoffUtc } | Sort-Object Name)
+    $selected = @($pool | Sort-Object Name)
 
     $sigParts = @()
     foreach ($sf in $selected) {
@@ -167,56 +164,111 @@ function Read-SharedExtractedLog {
         )
         $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8, $true, 65536)
 
-        $sb = [System.Text.StringBuilder]::new(16384)
-        $headerLines = [System.Collections.Generic.List[string]]::new()
-        $eventLines = [System.Collections.Generic.List[string]]::new()
         $isIws85 = $false
-        $lineIndex = 0
         $truncated = $false
+        $content = ''
 
-        while (-not $reader.EndOfStream) {
-            $line = $reader.ReadLine()
-            $lineIndex++
+        if ($info.Length -le (50 * 1024 * 1024)) {
+            $text = $reader.ReadToEnd()
+            $headerLines = [System.Collections.Generic.List[string]]::new()
 
-            if ($lineIndex -le 12) {
-                $headerLines.Add($line)
-                if ($line.IndexOf('Application version:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                    $line.IndexOf('InteractionWorkspace', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $hPos = 0
+            for ($h = 0; $h -lt 12 -and $hPos -lt $text.Length; $h++) {
+                $nl = $text.IndexOf("`n", $hPos)
+                if ($nl -lt 0) {
+                    $hline = $text.Substring($hPos)
+                    $hPos = $text.Length
+                } else {
+                    $hline = $text.Substring($hPos, $nl - $hPos)
+                    $hPos = $nl + 1
+                }
+                $hline = $hline.TrimEnd("`r")
+                $headerLines.Add($hline)
+                if ($hline.IndexOf('Application version:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                    $hline.IndexOf('InteractionWorkspace', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
                     $isIws85 = $true
                 }
             }
 
-            if ($line.IndexOf('ice.Voice.MediaVoice', [System.StringComparison]::Ordinal) -ge 0) {
+            if (-not $isIws85 -and $text.IndexOf('ice.Voice.MediaVoice', [System.StringComparison]::Ordinal) -ge 0) {
                 $isIws85 = $true
-                if ($line.IndexOf('[AgentEvent', [System.StringComparison]::Ordinal) -ge 0) {
-                    $eventLines.Add($line)
-                }
-            } elseif ($line.IndexOf('Action Code:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                      $line.IndexOf('EventAgentLogin', [System.StringComparison]::Ordinal) -ge 0 -or
-                      $line.IndexOf('EventAgentLogout', [System.StringComparison]::Ordinal) -ge 0 -or
-                      $line.IndexOf('EventAgentReady', [System.StringComparison]::Ordinal) -ge 0 -or
-                      $line.IndexOf('EventAgentNotReady', [System.StringComparison]::Ordinal) -ge 0) {
-                $eventLines.Add($line)
-            } elseif (-not $isIws85 -and $info.Length -le $MaxTailBytes) {
-                # Keep full content for small generic/sample logs until proven IWS 8.5
-                [void]$sb.AppendLine($line)
             }
-        }
 
-        if ($isIws85) {
-            $outSb = [System.Text.StringBuilder]::new()
-            foreach ($h in $headerLines) { [void]$outSb.AppendLine($h) }
-            foreach ($ev in $eventLines) { [void]$outSb.AppendLine($ev) }
-            $content = $outSb.ToString()
-        } elseif ($info.Length -gt $MaxTailBytes) {
-            # Fallback tail read for very large non-IWS logs
-            $stream.Seek($info.Length - $MaxTailBytes, [System.IO.SeekOrigin]::Begin) | Out-Null
-            $reader.DiscardBufferedData()
-            $null = $reader.ReadLine()
-            $content = $reader.ReadToEnd()
-            $truncated = $true
+            if ($isIws85) {
+                $outSb = [System.Text.StringBuilder]::new(16384)
+                foreach ($hl in $headerLines) { [void]$outSb.AppendLine($hl) }
+
+                $marker = 'ice.Voice.MediaVoice - [AgentEvent'
+                $pos = $hPos
+                while ($pos -lt $text.Length) {
+                    $idx = $text.IndexOf($marker, $pos, [System.StringComparison]::Ordinal)
+                    if ($idx -lt 0) { break }
+                    $lineStart = $text.LastIndexOf("`n", $idx)
+                    if ($lineStart -lt 0) { $lineStart = 0 } else { $lineStart++ }
+                    $lineEnd = $text.IndexOf("`n", $idx)
+                    if ($lineEnd -lt 0) { $lineEnd = $text.Length }
+                    $matchedLine = $text.Substring($lineStart, $lineEnd - $lineStart).TrimEnd("`r")
+                    [void]$outSb.AppendLine($matchedLine)
+                    $pos = $lineEnd + 1
+                }
+                $content = $outSb.ToString()
+            } elseif ($info.Length -le $MaxTailBytes) {
+                $content = $text
+            } else {
+                $stream.Seek($info.Length - $MaxTailBytes, [System.IO.SeekOrigin]::Begin) | Out-Null
+                $reader.DiscardBufferedData()
+                $null = $reader.ReadLine()
+                $content = $reader.ReadToEnd()
+                $truncated = $true
+            }
         } else {
-            $content = $sb.ToString()
+            $sb = [System.Text.StringBuilder]::new(16384)
+            $headerLines = [System.Collections.Generic.List[string]]::new()
+            $eventLines = [System.Collections.Generic.List[string]]::new()
+            $lineIndex = 0
+
+            while (-not $reader.EndOfStream) {
+                $line = $reader.ReadLine()
+                $lineIndex++
+
+                if ($lineIndex -le 12) {
+                    $headerLines.Add($line)
+                    if ($line.IndexOf('Application version:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                        $line.IndexOf('InteractionWorkspace', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                        $isIws85 = $true
+                    }
+                }
+
+                if ($line.IndexOf('ice.Voice.MediaVoice', [System.StringComparison]::Ordinal) -ge 0) {
+                    $isIws85 = $true
+                    if ($line.IndexOf('[AgentEvent', [System.StringComparison]::Ordinal) -ge 0) {
+                        $eventLines.Add($line)
+                    }
+                } elseif ($line.IndexOf('Action Code:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                          $line.IndexOf('EventAgentLogin', [System.StringComparison]::Ordinal) -ge 0 -or
+                          $line.IndexOf('EventAgentLogout', [System.StringComparison]::Ordinal) -ge 0 -or
+                          $line.IndexOf('EventAgentReady', [System.StringComparison]::Ordinal) -ge 0 -or
+                          $line.IndexOf('EventAgentNotReady', [System.StringComparison]::Ordinal) -ge 0) {
+                    $eventLines.Add($line)
+                } elseif (-not $isIws85 -and $info.Length -le $MaxTailBytes) {
+                    [void]$sb.AppendLine($line)
+                }
+            }
+
+            if ($isIws85) {
+                $outSb = [System.Text.StringBuilder]::new()
+                foreach ($h in $headerLines) { [void]$outSb.AppendLine($h) }
+                foreach ($ev in $eventLines) { [void]$outSb.AppendLine($ev) }
+                $content = $outSb.ToString()
+            } elseif ($info.Length -gt $MaxTailBytes) {
+                $stream.Seek($info.Length - $MaxTailBytes, [System.IO.SeekOrigin]::Begin) | Out-Null
+                $reader.DiscardBufferedData()
+                $null = $reader.ReadLine()
+                $content = $reader.ReadToEnd()
+                $truncated = $true
+            } else {
+                $content = $sb.ToString()
+            }
         }
 
         $result = @{
@@ -230,7 +282,7 @@ function Read-SharedExtractedLog {
         }
 
         # Keep cache bounded
-        if ($script:FileExtractCache.Count -gt 80) {
+        if ($script:FileExtractCache.Count -gt 1000) {
             $script:FileExtractCache.Clear()
         }
         $script:FileExtractCache[$cacheKey] = $result
@@ -309,7 +361,7 @@ function Get-StatusPayload {
 
     return @{
         ok                 = $true
-        serverVersion      = '2.0'
+        serverVersion      = '2.1'
         watchMode          = $Config.watchMode
         watchPath          = $Config.watchPath
         resolvedPath       = $resolvedPath
@@ -359,7 +411,7 @@ try {
 }
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " IWS Log Tracker v2.0 - Local Live Watcher" -ForegroundColor Cyan
+Write-Host " IWS Log Tracker v2.1 - Local Live Watcher" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host " URL:       $prefix"
 Write-Host " Mode:      $($config.watchMode)"
@@ -473,7 +525,7 @@ try {
                     $files = @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue |
                         Where-Object { ($_.Name -match '\.(log|txt)(\.\d+)?$') -and (-not (Is-SipEndpointLog -Name $_.Name)) } |
                         Sort-Object LastWriteTimeUtc -Descending |
-                        Select-Object -First 50 |
+                        Select-Object -First 200 |
                         ForEach-Object {
                             @{
                                 name          = $_.Name

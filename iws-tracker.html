@@ -1931,6 +1931,41 @@ tr:hover td {
     return { category: "not_ready", matchedRule: `Action Code:${code}` };
   }
 
+  function compactIwsContentIfLarge(text) {
+    const raw = String(text || "");
+    if (raw.length <= 512 * 1024) return raw;
+    const head = raw.slice(0, 2500);
+    const isIws = head.includes("Application version:") || head.includes("InteractionWorkspace") || raw.includes("ice.Voice.MediaVoice");
+    if (!isIws) return raw;
+
+    const out = [];
+    let hPos = 0;
+    for (let h = 0; h < 15 && hPos < raw.length; h++) {
+      const nl = raw.indexOf("\n", hPos);
+      if (nl < 0) {
+        out.push(raw.slice(hPos).replace(/\r$/, ""));
+        hPos = raw.length;
+      } else {
+        out.push(raw.slice(hPos, nl).replace(/\r$/, ""));
+        hPos = nl + 1;
+      }
+    }
+
+    const marker = "ice.Voice.MediaVoice - [AgentEvent";
+    let pos = hPos;
+    while (pos < raw.length) {
+      const idx = raw.indexOf(marker, pos);
+      if (idx < 0) break;
+      const lineStart = raw.lastIndexOf("\n", idx);
+      const start = lineStart < 0 ? 0 : lineStart + 1;
+      const lineEnd = raw.indexOf("\n", idx);
+      const end = lineEnd < 0 ? raw.length : lineEnd;
+      out.push(raw.slice(start, end).replace(/\r$/, ""));
+      pos = end + 1;
+    }
+    return out.join("\n");
+  }
+
   function extractEventsFromFileText(fileName, text, compiled, parserMode) {
     const rawStr = String(text || "");
     const normalized = rawStr.indexOf("\r") >= 0 ? rawStr.replace(/\r\n/g, "\n").replace(/\r/g, "\n") : rawStr;
@@ -2075,7 +2110,7 @@ tr:hover td {
       let extracted = state.fileParseCache.get(cacheKey);
       if (!extracted) {
         extracted = extractEventsFromFileText(f.name, f.content, compiled, parserMode);
-        if (state.fileParseCache.size > 120) state.fileParseCache.clear();
+        if (state.fileParseCache.size > 2000) state.fileParseCache.clear();
         state.fileParseCache.set(cacheKey, extracted);
       }
       totalLines += extracted.totalLines;
@@ -2125,19 +2160,28 @@ tr:hover td {
       }
     }
 
-    // Attach header Local start time if earlier than the shift's first event within shiftGapMs
+    // Attach header Local start time if earlier than the shift's first event within shiftGapMs (and after the previous shift ended)
     const sortedHeaders = headerStarts.sort((a, b) => a.getTime() - b.getTime());
-    for (const sh of shifts) {
+    const usedKeys = new Set();
+    for (let idx = 0; idx < shifts.length; idx++) {
+      const sh = shifts[idx];
+      const prevShiftEndMs = idx === 0 ? -Infinity : shifts[idx - 1].lastTsMs;
       const matchingHeader = sortedHeaders.find((h) => {
-        const diff = sh.startMs - h.getTime();
-        return diff > 60000 && diff <= shiftGapMs * 2;
+        const ht = h.getTime();
+        const diff = sh.startMs - ht;
+        return ht > prevShiftEndMs && diff > 60000 && diff <= shiftGapMs * 2;
       });
       if (matchingHeader) {
         sh.headerShiftStart = matchingHeader;
       }
       const sDate = new Date(sh.headerShiftStart ? sh.headerShiftStart.getTime() : sh.startMs);
       const eDate = new Date(sh.lastTsMs);
-      sh.key = `${sDate.getFullYear()}-${pad2(sDate.getMonth() + 1)}-${pad2(sDate.getDate())}T${pad2(sDate.getHours())}${pad2(sDate.getMinutes())}`;
+      let key = `${sDate.getFullYear()}-${pad2(sDate.getMonth() + 1)}-${pad2(sDate.getDate())}T${pad2(sDate.getHours())}${pad2(sDate.getMinutes())}`;
+      if (usedKeys.has(key)) {
+        key = `${key}-${idx}`;
+      }
+      usedKeys.add(key);
+      sh.key = key;
       const sameDay = sDate.toDateString() === eDate.toDateString();
       sh.label = sameDay
         ? `${formatDateTimeShort(sDate)} → ${formatClockShort(eDate)}`
@@ -2829,10 +2873,13 @@ tr:hover td {
     const sel = $("shiftDateSelect");
     if (state.shifts.length <= 1) {
       sel.classList.add("hidden");
+      sel.title = "";
       return;
     }
     sel.classList.remove("hidden");
-    sel.innerHTML = state.shifts.map((s) => `<option value="${s.key}" ${s.key === state.selectedShiftKey ? "selected" : ""}>${escapeHtml(s.label)}</option>`).join("");
+    sel.title = `${state.shifts.length} shifts loaded`;
+    const reversed = state.shifts.slice().reverse();
+    sel.innerHTML = reversed.map((s) => `<option value="${s.key}" ${s.key === state.selectedShiftKey ? "selected" : ""}>${escapeHtml(s.label)}</option>`).join("");
   }
 
   // Audio & Notifications
@@ -3006,14 +3053,17 @@ tr:hover td {
 
     try {
       const loaded = [];
+      const shouldCompact = files.length > 1;
       for (const f of files.sort((a, b) => a.name.localeCompare(b.name))) {
-        const content = await readFileAsText(f);
-        loaded.push({ name: f.name, content, lastModified: f.lastModified || 0, size: f.size || content.length });
+        const rawContent = await readFileAsText(f);
+        const content = shouldCompact ? compactIwsContentIfLarge(rawContent) : rawContent;
+        loaded.push({ name: f.name, content, lastModified: f.lastModified || 0, size: f.size || rawContent.length });
       }
       state.rawLog = loaded.length === 1 ? loaded[0].content : "";
       $("lastSyncText").textContent = `Loaded ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
       processFileBatch(loaded, false, { skippedSipCount });
-      showToast(`Loaded ${loaded.length} log file(s)${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}.`);
+      const shiftNote = state.shifts.length > 1 ? ` · ${state.shifts.length} shifts` : "";
+      showToast(`Loaded ${loaded.length} log file(s)${shiftNote}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}.`);
     } catch {
       showToast("Could not read one or more log files.");
     }
@@ -3051,7 +3101,10 @@ tr:hover td {
       state.dirHandle = dirHandle;
       state.handleDirSig = "";
 
+      let pulling = false;
       const pullDir = async () => {
+        if (pulling) return;
+        pulling = true;
         try {
           const entries = [];
           let skippedSipCount = 0;
@@ -3072,10 +3125,7 @@ tr:hover td {
             $("lastSyncText").textContent = "No IWS log files in folder…";
             return;
           }
-          pool.sort((a, b) => b.file.lastModified - a.file.lastModified);
-          const newestMod = pool[0].file.lastModified;
-          const cutoff = newestMod - 36 * 3600000;
-          const active = pool.filter((x) => x.file.lastModified >= cutoff).sort((a, b) => a.file.name.localeCompare(b.file.name));
+          const active = pool.slice().sort((a, b) => a.file.name.localeCompare(b.file.name));
           const sig = active.map((x) => `${x.file.name}|${x.file.lastModified}|${x.file.size}`).join(";");
           if (sig === state.handleDirSig) {
             $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
@@ -3089,7 +3139,8 @@ tr:hover td {
             if (prevMap.has(k)) {
               loaded.push(prevMap.get(k));
             } else {
-              const content = await item.file.text();
+              const rawContent = await item.file.text();
+              const content = compactIwsContentIfLarge(rawContent);
               loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
             }
           }
@@ -3102,6 +3153,8 @@ tr:hover td {
         } catch {
           stopHandleWatch();
           showToast("Lost access to watched folder.");
+        } finally {
+          pulling = false;
         }
       };
 
@@ -3150,7 +3203,10 @@ tr:hover td {
       state.fileHandles = keptHandles;
       state.handleFilesSig = "";
 
+      let pulling = false;
       const pullFiles = async () => {
+        if (pulling) return;
+        pulling = true;
         try {
           const items = [];
           for (const h of keptHandles) {
@@ -3171,7 +3227,8 @@ tr:hover td {
             if (prevMap.has(k)) {
               loaded.push(prevMap.get(k));
             } else {
-              const content = await item.file.text();
+              const rawContent = await item.file.text();
+              const content = compactIwsContentIfLarge(rawContent);
               loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
             }
           }
@@ -3184,6 +3241,8 @@ tr:hover td {
         } catch {
           stopHandleWatch();
           showToast("Lost access to watched file(s).");
+        } finally {
+          pulling = false;
         }
       };
 
@@ -3215,10 +3274,13 @@ tr:hover td {
       populateWatcherUI(data);
       renderDiagnostics();
 
+      let pulling = false;
       const poll = async () => {
+        if (pulling) return;
         if (state.isDemo || state.sourceKind === "paste" || state.sourceKind === "file" || state.sourceKind === "folder" || state.sourceKind === "handle") {
           return;
         }
+        pulling = true;
         try {
           const qs = new URLSearchParams({ since: state.watcherLastSig });
           const lr = await fetch(`/api/log?${qs.toString()}`, { cache: "no-store" });
@@ -3253,6 +3315,8 @@ tr:hover td {
         } catch {
           $("lastSyncText").textContent = "Watcher disconnected";
           $("sourceDot").className = "dot error";
+        } finally {
+          pulling = false;
         }
       };
 

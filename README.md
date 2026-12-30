@@ -13,8 +13,9 @@ Hosting this repo on **GitHub Pages** gives Edge/Chrome a secure `https://` orig
 1. Push this folder to a GitHub repository (`Log files/` and `*.log` are already in `.gitignore` so your private work logs are never uploaded).
 2. In GitHub → **Settings → Pages** → deploy from `main` branch (`/ (root)`).
 3. Open `https://<your-username>.github.io/<repo-name>/` in Edge or Chrome on your work laptop.
-4. Click **Watch IWS Folder (Auto)** and select `D:\GCTI\Interaction Workspace`.
-5. The tracker polls every 3 seconds, skips `IWSIPEndpoint_*` SIP logs automatically, caches rolled `.log.1` files, and tracks your active shift live.
+4. Click **Watch Folder (Auto)** and select `D:\GCTI\Interaction Workspace`.
+   - **If Edge/Chrome says *"Can't open this folder"* (contains system files):** click **Watch Files (Auto)** instead, go into `D:\GCTI\Interaction Workspace`, select your `log.*.log` / `.log.1` files directly (`Ctrl+A` is safe—`IWSIPEndpoint_*` SIP logs are skipped automatically), and click **Open**.
+5. The tracker polls every 3 seconds, caches unchanged rolled `.log.1` files, and tracks your active shift live.
 
 ---
 

@@ -1110,7 +1110,11 @@ tr:hover td {
       </button>
       <button type="button" class="btn btn-soft hidden" id="btnWatchHandle" title="Auto-re-read your IWS folder every 3 seconds with zero scripts">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-        <span id="watchHandleLabel">Watch IWS Folder (Auto)</span>
+        <span id="watchHandleLabel">Watch Folder (Auto)</span>
+      </button>
+      <button type="button" class="btn btn-soft hidden" id="btnWatchFiles" title="Auto-watch selected log files every 3s (works even when browser blocks folder access)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="12" cy="14" r="2.5"/></svg>
+        <span id="watchFilesLabel">Watch Files (Auto)</span>
       </button>
       <select id="demoScenarioSelect" class="select-compact" aria-label="Demo scenario">
         <option value="normal">Demo: Normal Shift</option>
@@ -1179,6 +1183,7 @@ tr:hover td {
     <p>Drop one or more <code>log.*.log*</code> files anywhere on this window, load your entire <code>D:\GCTI\Interaction Workspace</code> folder (SIP logs are skipped automatically), paste lines in Log Inspector, or start a live Demo Shift.</p>
     <div class="empty-actions">
       <button type="button" class="btn btn-primary" id="btnEmptyLoad">Choose Folder</button>
+      <button type="button" class="btn btn-soft hidden" id="btnEmptyWatchFiles">Watch Files (Auto)</button>
       <button type="button" class="btn" id="btnEmptyLoadFiles">Choose Files</button>
       <button type="button" class="btn" id="btnEmptyDemo">Start Demo Shift</button>
       <button type="button" class="btn" id="btnEmptyPaste">Paste Log Lines</button>
@@ -1666,10 +1671,10 @@ tr:hover td {
     watcherLastSig: "",
     // Directory/File handle watch
     dirHandle: null,
-    fileHandle: null,
+    fileHandles: [],
     handleTimer: null,
-    handleLastModified: 0,
     handleDirSig: "",
+    handleFilesSig: "",
     // Warnings deduplication
     firedWarningKeys: new Set(),
     audioCtx: null,
@@ -2723,7 +2728,7 @@ tr:hover td {
     if (state.watcherConnected && state.sourceKind === "watcher") {
       dot.className = "dot live";
       label.textContent = state.sourceName ? `Live watcher: ${state.sourceName}` : "Live watcher connected";
-    } else if ((state.dirHandle || state.fileHandle) && state.handleTimer) {
+    } else if ((state.dirHandle || state.fileHandles.length > 0) && state.handleTimer) {
       dot.className = "dot live";
       label.textContent = `Watching: ${state.sourceName}`;
     } else if (state.sourceName) {
@@ -2935,130 +2940,177 @@ tr:hover td {
       state.handleTimer = null;
     }
     state.dirHandle = null;
-    state.fileHandle = null;
+    state.fileHandles = [];
     state.handleDirSig = "";
-    $("watchHandleLabel").textContent = typeof window.showDirectoryPicker === "function" ? "Watch IWS Folder (Auto)" : "Watch File (Auto)";
+    state.handleFilesSig = "";
+    $("watchHandleLabel").textContent = "Watch Folder (Auto)";
     $("btnWatchHandle").classList.remove("active");
+    $("watchFilesLabel").textContent = "Watch Files (Auto)";
+    $("btnWatchFiles").classList.remove("active");
   }
 
-  async function toggleHandleWatch() {
-    if (state.handleTimer) {
+  async function toggleDirWatch() {
+    if (state.handleTimer && state.dirHandle) {
       stopHandleWatch();
       updateSourceHeader();
-      showToast("Stopped watching.");
+      showToast("Stopped watching folder.");
       return;
     }
-
-    // Preferred: zero-script Folder Auto-Watch via File System Access API (works on HTTPS GitHub Pages & localhost)
-    if (typeof window.showDirectoryPicker === "function") {
-      try {
-        const dirHandle = await window.showDirectoryPicker({ mode: "read" });
-        state.dirHandle = dirHandle;
-        state.handleDirSig = "";
-
-        const pullDir = async () => {
-          try {
-            const entries = [];
-            let skippedSipCount = 0;
-            for await (const entry of dirHandle.values()) {
-              if (entry.kind !== "file") continue;
-              if (isSipEndpointLog(entry.name)) {
-                skippedSipCount++;
-                continue;
-              }
-              if (isIwsAgentLogName(entry.name) || isGenericLogName(entry.name)) {
-                const file = await entry.getFile();
-                entries.push({ entry, file, isIws: isIwsAgentLogName(entry.name) });
-              }
-            }
-            const iwsOnly = entries.filter((x) => x.isIws);
-            const pool = iwsOnly.length > 0 ? iwsOnly : entries;
-            if (pool.length === 0) {
-              $("lastSyncText").textContent = "No IWS log files in folder…";
-              return;
-            }
-            pool.sort((a, b) => b.file.lastModified - a.file.lastModified);
-            const newestMod = pool[0].file.lastModified;
-            const cutoff = newestMod - 36 * 3600000;
-            const active = pool.filter((x) => x.file.lastModified >= cutoff).sort((a, b) => a.file.name.localeCompare(b.file.name));
-            const sig = active.map((x) => `${x.file.name}|${x.file.lastModified}|${x.file.size}`).join(";");
-            if (sig === state.handleDirSig) {
-              $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
-              return;
-            }
-
-            const prevMap = new Map(state.loadedFiles.map((lf) => [`${lf.name}|${lf.lastModified}|${lf.size}`, lf]));
-            const loaded = [];
-            for (const item of active) {
-              const k = `${item.file.name}|${item.file.lastModified}|${item.file.size}`;
-              if (prevMap.has(k)) {
-                loaded.push(prevMap.get(k));
-              } else {
-                const content = await item.file.text();
-                loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
-              }
-            }
-            state.handleDirSig = sig;
-            state.isDemo = false;
-            state.sourceKind = "handle";
-            state.sourceName = `${dirHandle.name} (${loaded.length} logs)`;
-            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
-            processFileBatch(loaded, true, { skippedSipCount });
-          } catch {
-            stopHandleWatch();
-            showToast("Lost access to watched folder.");
-          }
-        };
-
-        await pullDir();
-        state.handleTimer = setInterval(pullDir, 3000);
-        $("watchHandleLabel").textContent = "Stop Watching";
-        $("btnWatchHandle").classList.add("active");
-        updateSourceHeader();
-        showToast(`Watching folder "${dirHandle.name}" every 3s`);
-        return;
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-        // Fall through to single-file picker if directory picker failed/blocked
-      }
-    }
-
-    if (!window.showOpenFilePicker) {
-      showToast("Auto-watch requires Edge/Chrome on GitHub Pages (HTTPS) or localhost.");
+    if (typeof window.showDirectoryPicker !== "function") {
+      showToast("Folder auto-watch requires Edge/Chrome on GitHub Pages (HTTPS) or localhost.");
       return;
     }
     try {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "Log files", accept: { "text/plain": [".log", ".txt", ".out"] } }]
-      });
-      state.fileHandle = handle;
-      state.handleLastModified = 0;
-      const pull = async () => {
+      const dirHandle = await window.showDirectoryPicker({ mode: "read" });
+      stopHandleWatch();
+      state.dirHandle = dirHandle;
+      state.handleDirSig = "";
+
+      const pullDir = async () => {
         try {
-          const f = await handle.getFile();
-          if (f.lastModified !== state.handleLastModified) {
-            state.handleLastModified = f.lastModified;
-            const txt = await f.text();
-            state.isDemo = false;
-            state.sourceKind = "handle";
-            state.sourceName = f.name;
-            state.rawLog = txt;
-            $("lastSyncText").textContent = `Updated ${formatClock(new Date())}`;
-            parseLogText(txt, f.name, true);
+          const entries = [];
+          let skippedSipCount = 0;
+          for await (const entry of dirHandle.values()) {
+            if (entry.kind !== "file") continue;
+            if (isSipEndpointLog(entry.name)) {
+              skippedSipCount++;
+              continue;
+            }
+            if (isIwsAgentLogName(entry.name) || isGenericLogName(entry.name)) {
+              const file = await entry.getFile();
+              entries.push({ entry, file, isIws: isIwsAgentLogName(entry.name) });
+            }
           }
+          const iwsOnly = entries.filter((x) => x.isIws);
+          const pool = iwsOnly.length > 0 ? iwsOnly : entries;
+          if (pool.length === 0) {
+            $("lastSyncText").textContent = "No IWS log files in folder…";
+            return;
+          }
+          pool.sort((a, b) => b.file.lastModified - a.file.lastModified);
+          const newestMod = pool[0].file.lastModified;
+          const cutoff = newestMod - 36 * 3600000;
+          const active = pool.filter((x) => x.file.lastModified >= cutoff).sort((a, b) => a.file.name.localeCompare(b.file.name));
+          const sig = active.map((x) => `${x.file.name}|${x.file.lastModified}|${x.file.size}`).join(";");
+          if (sig === state.handleDirSig) {
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
+            return;
+          }
+
+          const prevMap = new Map(state.loadedFiles.map((lf) => [`${lf.name}|${lf.lastModified}|${lf.size}`, lf]));
+          const loaded = [];
+          for (const item of active) {
+            const k = `${item.file.name}|${item.file.lastModified}|${item.file.size}`;
+            if (prevMap.has(k)) {
+              loaded.push(prevMap.get(k));
+            } else {
+              const content = await item.file.text();
+              loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
+            }
+          }
+          state.handleDirSig = sig;
+          state.isDemo = false;
+          state.sourceKind = "handle";
+          state.sourceName = `${dirHandle.name} (${loaded.length} logs)`;
+          $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
+          processFileBatch(loaded, true, { skippedSipCount });
         } catch {
           stopHandleWatch();
-          showToast("Lost access to watched file.");
+          showToast("Lost access to watched folder.");
         }
       };
-      await pull();
-      state.handleTimer = setInterval(pull, 3000);
+
+      await pullDir();
+      state.handleTimer = setInterval(pullDir, 3000);
       $("watchHandleLabel").textContent = "Stop Watching";
       $("btnWatchHandle").classList.add("active");
       updateSourceHeader();
-      showToast(`Watching ${handle.name} every 3s`);
-    } catch {
-      // User cancelled picker
+      showToast(`Watching folder "${dirHandle.name}" every 3s`);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showToast("Browser blocked this folder — click 'Watch Files (Auto)' to select log files directly.");
+    }
+  }
+
+  async function toggleFilesWatch() {
+    if (state.handleTimer && state.fileHandles.length > 0) {
+      stopHandleWatch();
+      updateSourceHeader();
+      showToast("Stopped watching files.");
+      return;
+    }
+    if (typeof window.showOpenFilePicker !== "function") {
+      showToast("File auto-watch requires Edge/Chrome on GitHub Pages (HTTPS) or localhost.");
+      return;
+    }
+    try {
+      const handles = await window.showOpenFilePicker({ multiple: true });
+      if (!handles || handles.length === 0) return;
+
+      const keptHandles = [];
+      let skippedSipCount = 0;
+      for (const h of handles) {
+        if (isSipEndpointLog(h.name)) {
+          skippedSipCount++;
+        } else {
+          keptHandles.push(h);
+        }
+      }
+      if (keptHandles.length === 0) {
+        showToast(`Only SIP endpoint logs selected (${skippedSipCount} skipped). Pick log.*.log files.`);
+        return;
+      }
+
+      stopHandleWatch();
+      state.fileHandles = keptHandles;
+      state.handleFilesSig = "";
+
+      const pullFiles = async () => {
+        try {
+          const items = [];
+          for (const h of keptHandles) {
+            const file = await h.getFile();
+            items.push({ file });
+          }
+          items.sort((a, b) => a.file.name.localeCompare(b.file.name));
+          const sig = items.map((x) => `${x.file.name}|${x.file.lastModified}|${x.file.size}`).join(";");
+          if (sig === state.handleFilesSig) {
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
+            return;
+          }
+
+          const prevMap = new Map(state.loadedFiles.map((lf) => [`${lf.name}|${lf.lastModified}|${lf.size}`, lf]));
+          const loaded = [];
+          for (const item of items) {
+            const k = `${item.file.name}|${item.file.lastModified}|${item.file.size}`;
+            if (prevMap.has(k)) {
+              loaded.push(prevMap.get(k));
+            } else {
+              const content = await item.file.text();
+              loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
+            }
+          }
+          state.handleFilesSig = sig;
+          state.isDemo = false;
+          state.sourceKind = "handle";
+          state.sourceName = loaded.length === 1 ? loaded[0].name : `${loaded.length} watched logs`;
+          $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
+          processFileBatch(loaded, true, { skippedSipCount });
+        } catch {
+          stopHandleWatch();
+          showToast("Lost access to watched file(s).");
+        }
+      };
+
+      await pullFiles();
+      state.handleTimer = setInterval(pullFiles, 3000);
+      $("watchFilesLabel").textContent = "Stop Watching";
+      $("btnWatchFiles").classList.add("active");
+      updateSourceHeader();
+      showToast(`Watching ${keptHandles.length} log file(s) every 3s`);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showToast("Could not open selected file(s).");
     }
   }
 
@@ -3368,9 +3420,12 @@ tr:hover td {
 
   // Wire up events
   function bindEvents() {
-    if (typeof window.showDirectoryPicker === "function" || typeof window.showOpenFilePicker === "function") {
+    if (typeof window.showDirectoryPicker === "function") {
       $("btnWatchHandle").classList.remove("hidden");
-      $("watchHandleLabel").textContent = typeof window.showDirectoryPicker === "function" ? "Watch IWS Folder (Auto)" : "Watch File (Auto)";
+    }
+    if (typeof window.showOpenFilePicker === "function") {
+      $("btnWatchFiles").classList.remove("hidden");
+      $("btnEmptyWatchFiles").classList.remove("hidden");
     }
 
     $("btnLoadFile").addEventListener("click", () => $("fileInput").click());
@@ -3386,7 +3441,9 @@ tr:hover td {
       e.target.value = "";
     });
 
-    $("btnWatchHandle").addEventListener("click", toggleHandleWatch);
+    $("btnWatchHandle").addEventListener("click", toggleDirWatch);
+    $("btnWatchFiles").addEventListener("click", toggleFilesWatch);
+    $("btnEmptyWatchFiles").addEventListener("click", toggleFilesWatch);
     $("btnDemoShift").addEventListener("click", () => startDemoShift($("demoScenarioSelect").value));
     $("btnEmptyDemo").addEventListener("click", () => startDemoShift("normal"));
     $("btnResetDemo").addEventListener("click", () => startDemoShift(state.demoScenario));

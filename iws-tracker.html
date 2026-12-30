@@ -34,6 +34,10 @@
   --offboard-bg: #f5f3ff;
   --offboard-border: #ddd6fe;
 
+  --outbound: #0f766e;
+  --outbound-bg: #f0fdfa;
+  --outbound-border: #99f6e4;
+
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --danger-border: #fecaca;
@@ -82,6 +86,10 @@ html[data-theme="dark"] {
   --offboard: #a78bfa;
   --offboard-bg: #20143b;
   --offboard-border: #482e82;
+
+  --outbound: #2dd4bf;
+  --outbound-bg: #042f2e;
+  --outbound-border: #115e59;
 
   --danger: #f87171;
   --danger-bg: #321012;
@@ -347,6 +355,8 @@ textarea:focus-visible {
 .state-pill.break_long { background: var(--break-bg); border-color: var(--break-border); color: var(--break); }
 .state-pill.not_ready { background: var(--notready-bg); border-color: var(--notready-border); color: var(--notready); }
 .state-pill.offboard { background: var(--offboard-bg); border-color: var(--offboard-border); color: var(--offboard); }
+.state-pill.outbound { background: var(--outbound-bg); border-color: var(--outbound-border); color: var(--outbound); }
+.state-pill.disconnection { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
 .state-pill.login { background: var(--accent-soft); border-color: var(--break-border); color: var(--accent); }
 .state-pill.logout { background: var(--idle-bg); border-color: var(--idle-border); color: var(--idle); }
 .state-pill.unlogged { background: var(--surface-sunk); border-color: var(--border-strong); color: var(--text-muted); }
@@ -693,6 +703,7 @@ textarea:focus-visible {
   margin-bottom: 14px;
 }
 .timeline-bar {
+  position: relative;
   display: flex;
   width: 100%;
   height: 28px;
@@ -701,6 +712,20 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   background: var(--surface-sunk);
 }
+.tl-disc-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  background: var(--danger);
+  opacity: 0.92;
+  z-index: 2;
+  border-left: 1px solid rgba(255, 255, 255, 0.45);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+.tl-disc-marker.voice { z-index: 3; }
+.tl-disc-marker:hover { opacity: 1; filter: brightness(1.1); }
 .tl-seg {
   height: 100%;
   min-width: 3px;
@@ -715,6 +740,7 @@ textarea:focus-visible {
 .tl-seg.break_long { background: #0369a1; }
 .tl-seg.not_ready { background: var(--notready); }
 .tl-seg.offboard { background: var(--offboard); }
+.tl-seg.outbound { background: var(--outbound); }
 .tl-seg.login { background: #64748b; }
 .tl-seg.logout { background: #94a3b8; }
 .tl-seg.unlogged { background: repeating-linear-gradient(-45deg, var(--surface-sunk), var(--surface-sunk) 5px, var(--border) 5px, var(--border) 10px); }
@@ -879,6 +905,7 @@ tr:hover td {
 .log-tag.break_long { background: var(--break-bg); border-color: var(--break-border); color: var(--break); }
 .log-tag.not_ready { background: var(--notready-bg); border-color: var(--notready-border); color: var(--notready); }
 .log-tag.offboard { background: var(--offboard-bg); border-color: var(--offboard-border); color: var(--offboard); }
+.log-tag.outbound { background: var(--outbound-bg); border-color: var(--outbound-border); color: var(--outbound); }
 .log-tag.login { background: var(--accent-soft); border-color: var(--break-border); color: var(--accent); }
 .log-tag.logout { background: var(--idle-bg); border-color: var(--idle-border); color: var(--idle); }
 
@@ -1274,55 +1301,6 @@ tr:hover td {
     <div class="slots-row" id="slotsRow"></div>
   </section>
 
-  <!-- Separate Not Ready (NR) vs Off-Board Breakdown -->
-  <section class="two-col hidden" id="nrOffboardSplit">
-    <div class="section-card">
-      <div class="section-head">
-        <h2 style="display:flex; align-items:center; gap:7px;"><span class="dot" style="background:var(--notready);" aria-hidden="true"></span>Not Ready (NR)</h2>
-        <span class="section-meta mono" id="nrSplitMeta">00:00 · 0 intervals</span>
-      </div>
-      <div class="muted" style="font-size:12px; margin-bottom:10px;">Excludes Off-Board &amp; Breaks</div>
-      <div class="table-wrap" style="max-height:220px; overflow-y:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Start</th>
-              <th>End</th>
-              <th>Duration</th>
-              <th>Detail</th>
-            </tr>
-          </thead>
-          <tbody id="nrSplitBody">
-            <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Not Ready intervals in this shift.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="section-card">
-      <div class="section-head">
-        <h2 style="display:flex; align-items:center; gap:7px;"><span class="dot" style="background:var(--offboard);" aria-hidden="true"></span>Off-Board</h2>
-        <span class="section-meta mono" id="obSplitMeta">00:00 · 0 intervals</span>
-      </div>
-      <div class="muted" style="font-size:12px; margin-bottom:10px;">Tracked separately from Not Ready (NR)</div>
-      <div class="table-wrap" style="max-height:220px; overflow-y:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Start</th>
-              <th>End</th>
-              <th>Duration</th>
-              <th>Action Code</th>
-            </tr>
-          </thead>
-          <tbody id="obSplitBody">
-            <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Off-Board intervals in this shift.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
   <!-- Navigation Tabs -->
   <nav class="tabs-nav" role="tablist">
     <button type="button" class="tab-btn active" data-tab="timeline" role="tab">Shift Timeline &amp; History</button>
@@ -1344,6 +1322,8 @@ tr:hover td {
             <option value="break_long">Lunch (30m)</option>
             <option value="not_ready">Not Ready (NR)</option>
             <option value="offboard">Off-Board</option>
+            <option value="outbound">Outbound Call</option>
+            <option value="disconnection">Disconnection</option>
             <option value="login">Login</option>
             <option value="logout">Logout</option>
           </select>
@@ -1365,6 +1345,8 @@ tr:hover td {
           <span class="legend-item"><span class="legend-swatch" style="background:#0369a1"></span>Lunch</span>
           <span class="legend-item"><span class="legend-swatch" style="background:var(--notready)"></span>Not Ready</span>
           <span class="legend-item"><span class="legend-swatch" style="background:var(--offboard)"></span>Offboard</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--outbound)"></span>Outbound Call</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--danger)"></span>Disconnection</span>
           <span class="legend-item"><span class="legend-swatch" style="background:#64748b"></span>Login / Logout</span>
         </div>
       </div>
@@ -1686,6 +1668,8 @@ tr:hover td {
     break_long: { label: "Lunch Break", short: "Lunch", cls: "break_long" },
     not_ready: { label: "Not Ready", short: "Not Ready", cls: "not_ready" },
     offboard: { label: "Off-Board", short: "Off-Board", cls: "offboard" },
+    outbound: { label: "Outbound Call", short: "Outbound", cls: "outbound" },
+    disconnection: { label: "Disconnection", short: "Disconnect", cls: "disconnection" },
     logout: { label: "Logged Out", short: "Logout", cls: "logout" },
     unlogged: { label: "Earlier Segment", short: "Earlier", cls: "unlogged" }
   };
@@ -1951,18 +1935,46 @@ tr:hover td {
       }
     }
 
-    const marker = "ice.Voice.MediaVoice - [AgentEvent";
-    let pos = hPos;
-    while (pos < raw.length) {
-      const idx = raw.indexOf(marker, pos);
-      if (idx < 0) break;
-      const lineStart = raw.lastIndexOf("\n", idx);
-      const start = lineStart < 0 ? 0 : lineStart + 1;
-      const lineEnd = raw.indexOf("\n", idx);
-      const end = lineEnd < 0 ? raw.length : lineEnd;
-      out.push(raw.slice(start, end).replace(/\r$/, ""));
-      pos = end + 1;
+    const markers = [
+      "ice.Voice.MediaVoice - [AgentEvent",
+      "Processing msg [Name] EventDialing",
+      "Processing msg [Name] EventReleased",
+      ".OnChannelDisconnected is invoking.",
+      ".OnChannelOpened is invoking."
+    ];
+    const seenStarts = new Set();
+    const matched = [];
+
+    for (const marker of markers) {
+      let pos = hPos;
+      const isDisc = marker === ".OnChannelDisconnected is invoking.";
+      const isOpen = marker === ".OnChannelOpened is invoking.";
+      while (pos < raw.length) {
+        const idx = raw.indexOf(marker, pos);
+        if (idx < 0) break;
+        const lineStart = raw.lastIndexOf("\n", idx);
+        const start = lineStart < 0 ? 0 : lineStart + 1;
+        const lineEnd = raw.indexOf("\n", idx);
+        const end = lineEnd < 0 ? raw.length : lineEnd;
+        if (!seenStarts.has(start)) {
+          seenStarts.add(start);
+          const line = raw.slice(start, end).replace(/\r$/, "");
+          let skip = false;
+          if (isDisc || isOpen) {
+            if (line.includes("[WS_CS]")) {
+              skip = true;
+            } else if (isDisc && /Cause=null\b/i.test(line)) {
+              skip = true;
+            }
+          }
+          if (!skip) matched.push({ pos: start, line });
+        }
+        pos = end + 1;
+      }
     }
+
+    matched.sort((a, b) => a.pos - b.pos);
+    for (const item of matched) out.push(item.line);
     return out.join("\n");
   }
 
@@ -1995,6 +2007,8 @@ tr:hover td {
 
     const useIwsFastPath = isIws85 && parserMode !== "custom";
     const events = [];
+    const outboundSignals = [];
+    const disconnectSignals = [];
     const previewLines = [];
     let currentFallbackDate = fallbackDate;
 
@@ -2002,7 +2016,7 @@ tr:hover td {
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
         if (!l) continue;
-        // Fast string filter skips 99.95% of 230k lines in milliseconds
+        // Fast string filter skips 99.9% of 230k lines in milliseconds
         if (l.includes("ice.Voice.MediaVoice - [AgentEvent")) {
           const isLogin = l.includes("[AgentEvent End] Event EventAgentLogin Published");
           const isReady = l.includes("[AgentEvent End] Event EventAgentReady Published");
@@ -2047,6 +2061,47 @@ tr:hover td {
           };
           events.push(ev);
           previewLines.push(ev);
+        } else if (l.includes("Processing msg [Name] EventDialing") || l.includes("Processing msg [Name] EventReleased")) {
+          const ts = parseTimestamp(l, currentFallbackDate);
+          if (!ts) continue;
+          currentFallbackDate = ts.dateKey;
+          const isDial = l.includes("Processing msg [Name] EventDialing");
+          outboundSignals.push({
+            ts: ts.time,
+            kind: isDial ? "dial" : "release",
+            raw: l,
+            lineNo: i + 1,
+            fileName
+          });
+        } else if ((l.includes(".OnChannelDisconnected is invoking.") || l.includes(".OnChannelOpened is invoking.")) && !l.includes("[WS_CS]")) {
+          const m = l.match(/WarmStandby\[(\d+)\]\[(WS_\w+)\]\.(OnChannelDisconnected|OnChannelOpened) is invoking\.\s*Endpoint\s*=\s*([^\s]+)/);
+          if (!m) continue;
+          const isDisc = m[3] === "OnChannelDisconnected";
+          if (isDisc && /Cause=null\b/i.test(l)) continue;
+          const ts = parseTimestamp(l, currentFallbackDate);
+          if (!ts) continue;
+          currentFallbackDate = ts.dateKey;
+          let cause = "";
+          if (isDisc) {
+            const cm = l.match(/Cause=([^\r\n]+)/);
+            if (cm) {
+              cause = cm[1].trim()
+                .replace(/^Genesyslab\.Platform\.Commons\.(?:Protocols|Connection)\./, "")
+                .replace(/^System\./, "")
+                .slice(0, 80);
+            }
+          }
+          disconnectSignals.push({
+            ts: ts.time,
+            wsId: m[1],
+            channel: m[2],
+            kind: isDisc ? "disc" : "open",
+            endpoint: m[4],
+            cause,
+            raw: l,
+            lineNo: i + 1,
+            fileName
+          });
         } else if (previewLines.length < 40 && i < 12) {
           previewLines.push({
             fileName,
@@ -2060,7 +2115,7 @@ tr:hover td {
           });
         }
       }
-      return { events, headerStart, previewLines, totalLines: lines.length, isIws85: true };
+      return { events, headerStart, previewLines, totalLines: lines.length, isIws85: true, outboundSignals, disconnectSignals };
     }
 
     // Generic / Custom rules mode
@@ -2090,7 +2145,7 @@ tr:hover td {
       }
     }
 
-    return { events, headerStart, previewLines, totalLines: lines.length, isIws85: false };
+    return { events, headerStart, previewLines, totalLines: lines.length, isIws85: false, outboundSignals: [], disconnectSignals: [] };
   }
 
   function processFileBatch(files, keepSelectedShift, options) {
@@ -2100,7 +2155,8 @@ tr:hover td {
     const rulesSig = JSON.stringify(state.rules) + "|" + parserMode;
 
     const allEvents = [];
-    const headerStarts = [];
+    const allOutboundSignals = [];
+    const allDisconnectSignals = [];
     const previewLines = [];
     let totalLines = 0;
     let iwsDetected = false;
@@ -2115,8 +2171,13 @@ tr:hover td {
       }
       totalLines += extracted.totalLines;
       if (extracted.isIws85) iwsDetected = true;
-      if (extracted.headerStart) headerStarts.push(extracted.headerStart);
       for (const ev of extracted.events) allEvents.push(ev);
+      if (extracted.outboundSignals) {
+        for (const sig of extracted.outboundSignals) allOutboundSignals.push(sig);
+      }
+      if (extracted.disconnectSignals) {
+        for (const sig of extracted.disconnectSignals) allDisconnectSignals.push(sig);
+      }
       for (const pl of extracted.previewLines) {
         if (pl.category || previewLines.length < 500) {
           previewLines.push(pl);
@@ -2150,8 +2211,7 @@ tr:hover td {
         curShift = {
           events: [ev],
           startMs: ev.ts.getTime(),
-          lastTsMs: ev.ts.getTime(),
-          headerShiftStart: null
+          lastTsMs: ev.ts.getTime()
         };
         shifts.push(curShift);
       } else {
@@ -2160,21 +2220,12 @@ tr:hover td {
       }
     }
 
-    // Attach header Local start time if earlier than the shift's first event within shiftGapMs (and after the previous shift ended)
-    const sortedHeaders = headerStarts.sort((a, b) => a.getTime() - b.getTime());
+    // Start each shift at its first actual login event (fallback to first event if partial log has no login)
     const usedKeys = new Set();
     for (let idx = 0; idx < shifts.length; idx++) {
       const sh = shifts[idx];
-      const prevShiftEndMs = idx === 0 ? -Infinity : shifts[idx - 1].lastTsMs;
-      const matchingHeader = sortedHeaders.find((h) => {
-        const ht = h.getTime();
-        const diff = sh.startMs - ht;
-        return ht > prevShiftEndMs && diff > 60000 && diff <= shiftGapMs * 2;
-      });
-      if (matchingHeader) {
-        sh.headerShiftStart = matchingHeader;
-      }
-      const sDate = new Date(sh.headerShiftStart ? sh.headerShiftStart.getTime() : sh.startMs);
+      const firstLoginEv = sh.events.find((e) => e.category === "login") || sh.events[0];
+      const sDate = new Date(firstLoginEv.ts.getTime());
       const eDate = new Date(sh.lastTsMs);
       let key = `${sDate.getFullYear()}-${pad2(sDate.getMonth() + 1)}-${pad2(sDate.getDate())}T${pad2(sDate.getHours())}${pad2(sDate.getMinutes())}`;
       if (usedKeys.has(key)) {
@@ -2186,6 +2237,45 @@ tr:hover td {
       sh.label = sameDay
         ? `${formatDateTimeShort(sDate)} → ${formatClockShort(eDate)}`
         : `${formatDateTimeShort(sDate)} → ${formatDateTimeShort(eDate)}`;
+      sh.outboundSignals = [];
+      sh.disconnectSignals = [];
+    }
+
+    // Sort & deduplicate outbound call and server disconnect signals (kept separate from shift grouping)
+    allOutboundSignals.sort((a, b) => a.ts.getTime() - b.ts.getTime() || (a.kind === "dial" ? -1 : 1));
+    const mergedOutbound = [];
+    for (const sig of allOutboundSignals) {
+      const prev = mergedOutbound[mergedOutbound.length - 1];
+      if (prev && prev.kind === sig.kind && Math.abs(sig.ts.getTime() - prev.ts.getTime()) <= 200) continue;
+      mergedOutbound.push(sig);
+    }
+
+    allDisconnectSignals.sort((a, b) => a.ts.getTime() - b.ts.getTime() || (a.kind === "disc" ? -1 : 1));
+    const mergedDisconnects = [];
+    for (const sig of allDisconnectSignals) {
+      const dup = mergedDisconnects.some((prev) =>
+        prev.wsId === sig.wsId &&
+        prev.channel === sig.channel &&
+        prev.kind === sig.kind &&
+        Math.abs(sig.ts.getTime() - prev.ts.getTime()) <= 200
+      );
+      if (!dup) mergedDisconnects.push(sig);
+    }
+
+    for (const sh of shifts) {
+      const shStartMs = sh.startMs;
+      const outLo = shStartMs - 60000;
+      const outHi = sh.lastTsMs + 60000;
+      sh.outboundSignals = mergedOutbound.filter((s) => {
+        const t = s.ts.getTime();
+        return t >= outLo && t <= outHi;
+      });
+      const discLo = shStartMs - 120000;
+      const discHi = sh.lastTsMs + 120000;
+      sh.disconnectSignals = mergedDisconnects.filter((s) => {
+        const t = s.ts.getTime();
+        return t >= discLo && t <= discHi;
+      });
     }
 
     state.loadedFiles = files;
@@ -2254,7 +2344,7 @@ tr:hover td {
     const autoLong = Boolean(state.settings.autoClassifyLongBreak);
     const ageOfLastMs = now.getTime() - lastEv.ts.getTime();
     const shiftIsRecent = ageOfLastMs >= -60000 && ageOfLastMs < Math.max(1, Number(state.settings.shiftGapHours) || 4) * 3600000;
-    const isToday = lastEv.dateKey === todayIso() || (shift.headerShiftStart && shift.events[0].dateKey === todayIso()) || shiftIsRecent;
+    const isToday = lastEv.dateKey === todayIso() || events[0].dateKey === todayIso() || shiftIsRecent;
 
     const isOngoingLogoutBreak = countLogoutBreak && lastEv.category === "logout" && ageOfLastMs >= 0 && ageOfLastMs <= logoutMaxMs;
     const isLoggedOut = lastEv.category === "logout" && !isOngoingLogoutBreak;
@@ -2262,19 +2352,6 @@ tr:hover td {
     const endAnchor = isLive ? now : lastEv.ts;
 
     const intervals = [];
-    // Add subtle neutral segment if file header reveals an earlier rotated start time
-    if (shift.headerShiftStart && shift.headerShiftStart.getTime() < events[0].ts.getTime() - 60000) {
-      intervals.push({
-        start: shift.headerShiftStart,
-        end: events[0].ts,
-        durationMs: events[0].ts.getTime() - shift.headerShiftStart.getTime(),
-        category: "unlogged",
-        matchedRule: "Rotated earlier segment (from header)",
-        raw: `Local start time: ${formatDateTimeShort(shift.headerShiftStart)}`,
-        lineNo: 0,
-        ongoing: false
-      });
-    }
 
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
@@ -2316,9 +2393,155 @@ tr:hover td {
       });
     }
 
-    // Shift start/end
+    // Pair outbound call spans (EventDialing -> EventReleased, depth-tracked for warm transfers/double-dials)
+    const outboundTimeline = [];
+    if (Array.isArray(shift.outboundSignals)) {
+      for (const sig of shift.outboundSignals) {
+        outboundTimeline.push({ ts: sig.ts, kind: sig.kind, raw: sig.raw, lineNo: sig.lineNo });
+      }
+    }
+    for (const ev of events) {
+      if (ev.category === "logout" || ev.category === "login") {
+        outboundTimeline.push({ ts: ev.ts, kind: "boundary", raw: ev.raw, lineNo: ev.lineNo });
+      }
+    }
+    outboundTimeline.sort((a, b) => {
+      const dt = a.ts.getTime() - b.ts.getTime();
+      if (dt !== 0) return dt;
+      if (a.kind === "boundary" && b.kind !== "boundary") return -1;
+      if (b.kind === "boundary" && a.kind !== "boundary") return 1;
+      return 0;
+    });
+
+    const outboundSpans = [];
+    let outboundDepth = 0;
+    let openDial = null;
+    for (const item of outboundTimeline) {
+      if (item.kind === "dial") {
+        if (outboundDepth === 0) openDial = item;
+        outboundDepth++;
+      } else if (item.kind === "release") {
+        if (outboundDepth > 0) {
+          outboundDepth--;
+          if (outboundDepth === 0 && openDial) {
+            if (item.ts.getTime() > openDial.ts.getTime()) {
+              outboundSpans.push({
+                startMs: openDial.ts.getTime(),
+                endMs: item.ts.getTime(),
+                ongoing: false,
+                raw: openDial.raw,
+                lineNo: openDial.lineNo
+              });
+            }
+            openDial = null;
+          }
+        }
+      } else if (item.kind === "boundary") {
+        if (outboundDepth > 0 && openDial) {
+          if (item.ts.getTime() > openDial.ts.getTime()) {
+            outboundSpans.push({
+              startMs: openDial.ts.getTime(),
+              endMs: item.ts.getTime(),
+              ongoing: false,
+              raw: openDial.raw,
+              lineNo: openDial.lineNo
+            });
+          }
+          outboundDepth = 0;
+          openDial = null;
+        }
+      }
+    }
+    if (outboundDepth > 0 && openDial && isLive && endAnchor.getTime() > openDial.ts.getTime()) {
+      outboundSpans.push({
+        startMs: openDial.ts.getTime(),
+        endMs: endAnchor.getTime(),
+        ongoing: true,
+        raw: openDial.raw,
+        lineNo: openDial.lineNo
+      });
+    }
+
+    // Split ONLY not_ready intervals around outbound call spans (offboard stays 100% separate and untouched)
+    const finalIntervals = [];
+    let outboundInNrCount = 0;
+    for (const iv of intervals) {
+      if (iv.category !== "not_ready" || outboundSpans.length === 0) {
+        finalIntervals.push(iv);
+        continue;
+      }
+      const ivStart = iv.start.getTime();
+      const ivEnd = iv.end.getTime();
+      const clips = [];
+      for (const sp of outboundSpans) {
+        const s = Math.max(ivStart, sp.startMs);
+        const e = Math.min(ivEnd, sp.endMs);
+        if ((e - s) >= 1000 || (sp.ongoing && iv.ongoing && e > s)) {
+          clips.push({ startMs: s, endMs: e, ongoing: Boolean(sp.ongoing && iv.ongoing), raw: sp.raw, lineNo: sp.lineNo });
+        }
+      }
+      if (clips.length === 0) {
+        finalIntervals.push(iv);
+        continue;
+      }
+      clips.sort((a, b) => a.startMs - b.startMs);
+      const mergedClips = [clips[0]];
+      for (let c = 1; c < clips.length; c++) {
+        const last = mergedClips[mergedClips.length - 1];
+        if (clips[c].startMs <= last.endMs) {
+          last.endMs = Math.max(last.endMs, clips[c].endMs);
+          last.ongoing = last.ongoing || clips[c].ongoing;
+        } else {
+          mergedClips.push(clips[c]);
+        }
+      }
+      let cursor = ivStart;
+      for (let c = 0; c < mergedClips.length; c++) {
+        const clip = mergedClips[c];
+        if (clip.startMs - cursor >= 1000) {
+          finalIntervals.push({
+            start: new Date(cursor),
+            end: new Date(clip.startMs),
+            durationMs: clip.startMs - cursor,
+            category: "not_ready",
+            matchedRule: iv.matchedRule,
+            raw: iv.raw,
+            lineNo: iv.lineNo,
+            ongoing: false
+          });
+        }
+        outboundInNrCount++;
+        finalIntervals.push({
+          start: new Date(clip.startMs),
+          end: new Date(clip.endMs),
+          durationMs: clip.endMs - clip.startMs,
+          category: "outbound",
+          matchedRule: "Outbound Call (excluded from NR)",
+          raw: clip.raw,
+          lineNo: clip.lineNo,
+          ongoing: clip.ongoing
+        });
+        cursor = clip.endMs;
+      }
+      if ((ivEnd - cursor) >= 1000 || (iv.ongoing && !mergedClips[mergedClips.length - 1].ongoing && ivEnd >= cursor)) {
+        finalIntervals.push({
+          start: new Date(cursor),
+          end: new Date(ivEnd),
+          durationMs: Math.max(0, ivEnd - cursor),
+          category: "not_ready",
+          matchedRule: iv.matchedRule,
+          raw: iv.raw,
+          lineNo: iv.lineNo,
+          ongoing: Boolean(iv.ongoing && !mergedClips[mergedClips.length - 1].ongoing)
+        });
+      }
+    }
+
+    // Shift start/end (starts from the first login event; falls back to first event if partial log has no login)
     const loginEv = events.find((e) => e.category === "login") || events[0];
-    const shiftStart = shift.headerShiftStart || loginEv.ts;
+    const shiftStart = events[0].category === "login"
+      ? events[0].ts
+      : (loginEv.ts <= events[0].ts ? loginEv.ts : events[0].ts);
     const shiftEnd = isLive ? Math.max(now.getTime(), lastEv.ts.getTime()) : lastEv.ts.getTime();
     const shiftDurationMs = Math.max(0, shiftEnd - shiftStart.getTime());
 
@@ -2326,18 +2549,92 @@ tr:hover td {
     let readyMs = 0;
     let notReadyMs = 0;
     let offboardMs = 0;
+    let outboundInNrMs = 0;
     let totalBreakMs = 0;
 
     const breakIntervals = [];
-    for (const iv of intervals) {
+    for (const iv of finalIntervals) {
       if (iv.category === "ready") readyMs += iv.durationMs;
       else if (iv.category === "not_ready") notReadyMs += iv.durationMs;
       else if (iv.category === "offboard") offboardMs += iv.durationMs;
+      else if (iv.category === "outbound") outboundInNrMs += iv.durationMs;
       else if (iv.category === "break_short" || iv.category === "break_long") {
         totalBreakMs += iv.durationMs;
         breakIntervals.push(iv);
       }
     }
+
+    // Pair server/network disconnections (WS_Voice, WS_Stat, WS_UCS; ignores WS_CS & Cause=null)
+    const channelLabelMap = {
+      WS_Voice: "Voice / SIP",
+      WS_Stat: "Stat Server",
+      WS_UCS: "Contact (UCS)"
+    };
+    const disconnects = [];
+    const openDiscByKey = new Map();
+    if (Array.isArray(shift.disconnectSignals)) {
+      for (const sig of shift.disconnectSignals) {
+        const key = `${sig.wsId}:${sig.channel}`;
+        if (sig.kind === "disc") {
+          openDiscByKey.set(key, sig);
+        } else if (sig.kind === "open" && openDiscByKey.has(key)) {
+          const open = openDiscByKey.get(key);
+          const dur = sig.ts.getTime() - open.ts.getTime();
+          if (dur >= 0 && dur <= 30 * 60000) {
+            disconnects.push({
+              start: open.ts,
+              end: sig.ts,
+              durationMs: dur,
+              ongoing: false,
+              channel: open.channel,
+              channelLabel: channelLabelMap[open.channel] || open.channel,
+              endpoint: open.endpoint,
+              cause: open.cause || "Connection lost",
+              raw: open.raw
+            });
+          }
+          openDiscByKey.delete(key);
+        }
+      }
+    }
+    if (isLive) {
+      for (const open of openDiscByKey.values()) {
+        const dur = endAnchor.getTime() - open.ts.getTime();
+        if (dur >= 0 && dur <= 15 * 60000) {
+          disconnects.push({
+            start: open.ts,
+            end: endAnchor,
+            durationMs: dur,
+            ongoing: true,
+            channel: open.channel,
+            channelLabel: channelLabelMap[open.channel] || open.channel,
+            endpoint: open.endpoint,
+            cause: open.cause || "Connection lost",
+            raw: open.raw
+          });
+        }
+      }
+    }
+    disconnects.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+    // Merge overlapping disconnect windows across channels for true wall-clock downtime
+    let disconnectDowntimeMs = 0;
+    if (disconnects.length > 0) {
+      const spans = disconnects.map((d) => [d.start.getTime(), d.end.getTime()]).sort((a, b) => a[0] - b[0]);
+      let curS = spans[0][0];
+      let curE = spans[0][1];
+      for (let i = 1; i < spans.length; i++) {
+        if (spans[i][0] <= curE) {
+          curE = Math.max(curE, spans[i][1]);
+        } else {
+          disconnectDowntimeMs += Math.max(0, curE - curS);
+          curS = spans[i][0];
+          curE = spans[i][1];
+        }
+      }
+      disconnectDowntimeMs += Math.max(0, curE - curS);
+    }
+    const voiceDropCount = disconnects.filter((d) => d.channel === "WS_Voice").length;
 
     // Allocate break slots
     const slotDefs = Array.isArray(state.settings.breakSlots) && state.settings.breakSlots.length > 0
@@ -2483,6 +2780,17 @@ tr:hover td {
       });
     }
 
+    // Live server disconnection warning
+    const ongoingDisc = disconnects.find((d) => d.ongoing);
+    if (ongoingDisc) {
+      warnings.push({
+        key: "disc-live",
+        level: "exceeded",
+        title: `Server disconnected (${ongoingDisc.channelLabel})`,
+        detail: `${ongoingDisc.endpoint} · ${formatDuration(ongoingDisc.durationMs)}`
+      });
+    }
+
     return {
       isToday,
       isLive,
@@ -2490,11 +2798,16 @@ tr:hover td {
       shiftStart,
       shiftEnd: new Date(shiftEnd),
       shiftDurationMs,
-      currentInterval: intervals[intervals.length - 1],
-      intervals,
+      currentInterval: finalIntervals[finalIntervals.length - 1],
+      intervals: finalIntervals,
       readyMs,
       notReadyMs,
       offboardMs,
+      outboundInNrMs,
+      outboundInNrCount,
+      disconnects,
+      disconnectDowntimeMs,
+      voiceDropCount,
       totalBreakMs,
       totalAllowanceMs,
       totalBreakLeftMs,
@@ -2520,7 +2833,6 @@ tr:hover td {
     $("statusStrip").classList.toggle("hidden", !hasData);
     $("kpiGrid").classList.toggle("hidden", !hasData);
     $("slotsCard").classList.toggle("hidden", !hasData);
-    $("nrOffboardSplit").classList.toggle("hidden", !hasData);
     $("simBar").classList.toggle("hidden", !state.isDemo);
 
     updateSourceHeader();
@@ -2603,7 +2915,9 @@ tr:hover td {
     cardNr.className = `metric-card ${metrics.nrCardState === "exceeded" ? "state-exceeded" : metrics.nrCardState === "warning" ? "state-warning" : ""}`;
     $("valNotReady").textContent = formatDuration(metrics.notReadyMs);
     $("subNotReadyLimit").textContent = `${nrIntervals.length}× · Limit: ${formatDuration(metrics.nrLimitMs)}`;
-    $("subNotReadyLeft").textContent = "Excl. Off-Board";
+    $("subNotReadyLeft").textContent = metrics.outboundInNrMs > 0
+      ? `Excl. OB & ${formatDuration(metrics.outboundInNrMs)} Outbound`
+      : "Excl. Off-Board";
     const badgeNr = $("badgeNotReady");
     badgeNr.textContent = metrics.nrCardState === "exceeded" ? "Exceeded" : metrics.nrCardState === "warning" ? "Warning" : "OK";
     badgeNr.className = `metric-badge ${metrics.nrCardState === "exceeded" ? "exceeded" : metrics.nrCardState === "warning" ? "warn" : "ok"}`;
@@ -2628,45 +2942,11 @@ tr:hover td {
     // Break Slots
     renderSlots(metrics);
 
-    // Side-by-side NR vs Off-Board Breakdown
-    renderNrOffboardSplit(nrIntervals, obIntervals, metrics.notReadyMs, metrics.offboardMs);
-
     // Warnings Banner + Sound/Notifications + Title
     renderWarnings(metrics);
 
     // Timeline & History
     renderTimelineAndHistory(metrics);
-  }
-
-  function renderNrOffboardSplit(nrIntervals, obIntervals, notReadyMs, offboardMs) {
-    $("nrSplitMeta").textContent = `${formatDuration(notReadyMs)} · ${nrIntervals.length} interval${nrIntervals.length === 1 ? "" : "s"}`;
-    $("obSplitMeta").textContent = `${formatDuration(offboardMs)} · ${obIntervals.length} interval${obIntervals.length === 1 ? "" : "s"}`;
-
-    if (nrIntervals.length === 0) {
-      $("nrSplitBody").innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Not Ready intervals in this shift.</td></tr>';
-    } else {
-      $("nrSplitBody").innerHTML = nrIntervals.map((iv) => `
-        <tr>
-          <td class="mono">${formatClock(iv.start)}</td>
-          <td class="mono">${iv.ongoing ? "Active…" : formatClock(iv.end)}</td>
-          <td class="mono"><strong>${formatDuration(iv.durationMs)}</strong></td>
-          <td class="mono muted">${escapeHtml(iv.matchedRule || "Not Ready")}</td>
-        </tr>
-      `).join("");
-    }
-
-    if (obIntervals.length === 0) {
-      $("obSplitBody").innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Off-Board intervals in this shift.</td></tr>';
-    } else {
-      $("obSplitBody").innerHTML = obIntervals.map((iv) => `
-        <tr>
-          <td class="mono">${formatClock(iv.start)}</td>
-          <td class="mono">${iv.ongoing ? "Active…" : formatClock(iv.end)}</td>
-          <td class="mono"><strong>${formatDuration(iv.durationMs)}</strong></td>
-          <td class="mono muted">${escapeHtml(iv.matchedRule || "Off-Board")}</td>
-        </tr>
-      `).join("");
-    }
   }
 
   function renderSlots(metrics) {
@@ -2770,6 +3050,24 @@ tr:hover td {
     }
   }
 
+  function buildTimelineRows(metrics) {
+    const rows = metrics.intervals.slice();
+    const discs = metrics.disconnects || [];
+    for (const d of discs) {
+      rows.push({
+        start: d.start,
+        end: d.end,
+        durationMs: d.durationMs,
+        category: "disconnection",
+        matchedRule: `${d.channelLabel} · ${d.endpoint}`,
+        raw: d.cause ? `${d.cause} | ${d.raw}` : d.raw,
+        ongoing: d.ongoing
+      });
+    }
+    rows.sort((a, b) => a.start.getTime() - b.start.getTime());
+    return rows;
+  }
+
   function renderTimelineAndHistory(metrics) {
     const total = Math.max(1, metrics.shiftDurationMs);
     const barHtml = metrics.intervals.map((iv) => {
@@ -2778,13 +3076,25 @@ tr:hover td {
       const tip = `${label}: ${formatClock(iv.start)} – ${iv.ongoing ? "now" : formatClock(iv.end)} (${formatDuration(iv.durationMs)})`;
       return `<div class="tl-seg ${iv.category}" style="width:${pct.toFixed(3)}%" title="${escapeHtml(tip)}"></div>`;
     }).join("");
-    $("timelineBar").innerHTML = barHtml;
+    const shiftStartMs = metrics.shiftStart.getTime();
+    const discHtml = (metrics.disconnects || []).map((d) => {
+      const rawLeft = ((d.start.getTime() - shiftStartMs) / total) * 100;
+      const leftPct = Math.max(0, Math.min(99.5, rawLeft));
+      const widthPct = Math.min(100 - leftPct, Math.max(0.45, (d.durationMs / total) * 100));
+      const cls = d.channel === "WS_Voice" ? "tl-disc-marker voice" : "tl-disc-marker";
+      const tip = `Disconnection (${d.channelLabel} · ${d.endpoint}): ${formatClock(d.start)} – ${d.ongoing ? "now" : formatClock(d.end)} (${formatDuration(d.durationMs)})${d.cause ? ` — ${d.cause}` : ""}`;
+      return `<div class="${cls}" style="left:${leftPct.toFixed(3)}%; width:${widthPct.toFixed(3)}%" title="${escapeHtml(tip)}"></div>`;
+    }).join("");
+    $("timelineBar").innerHTML = barHtml + discHtml;
     $("tlStart").textContent = formatClock(metrics.shiftStart);
-    $("tlMid").textContent = state.selectedDate ? `Date: ${state.selectedDate}` : "";
+    const discSummary = (metrics.disconnects && metrics.disconnects.length > 0)
+      ? ` · ${metrics.disconnects.length} drop${metrics.disconnects.length === 1 ? "" : "s"} (${formatDuration(metrics.disconnectDowntimeMs)} downtime)`
+      : "";
+    $("tlMid").textContent = (state.selectedDate ? `Date: ${state.selectedDate}` : "") + discSummary;
     $("tlEnd").textContent = metrics.isLive ? "Now" : formatClock(metrics.shiftEnd);
 
     const filter = $("filterStateSelect").value;
-    const rows = metrics.intervals.filter((iv) => {
+    const rows = buildTimelineRows(metrics).filter((iv) => {
       if (filter === "all") return true;
       if (filter === "break") return iv.category === "break_short" || iv.category === "break_long";
       return iv.category === filter;
@@ -2797,7 +3107,7 @@ tr:hover td {
 
     $("historyBody").innerHTML = rows.map((iv) => {
       const meta = STATE_META[iv.category] || { label: iv.category, cls: "idle" };
-      const endText = iv.ongoing ? "Active…" : formatClock(iv.end);
+      const endText = iv.ongoing ? (iv.category === "disconnection" ? "Reconnecting…" : "Active…") : formatClock(iv.end);
       return `
         <tr>
           <td class="mono">${formatClock(iv.start)}</td>
@@ -3496,9 +3806,16 @@ tr:hover td {
       `Ready Total: ${formatDuration(m.readyMs, true)}`,
       `Breaks Used: ${formatDuration(m.totalBreakMs)} / ${formatDuration(m.totalAllowanceMs)} (${m.unusedSlotsCount} of ${m.slots.length} left)`,
       ...m.slots.map((s) => `  - ${s.label}: ${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}`),
-      `Not Ready (NR): ${formatDuration(m.notReadyMs)} / ${formatDuration(m.nrLimitMs)} (${nrIntervals.length} intervals, excl. Off-Board)`,
+      `Not Ready (NR): ${formatDuration(m.notReadyMs)} / ${formatDuration(m.nrLimitMs)} (${nrIntervals.length} intervals, excl. Off-Board & Outbound)`,
+      ...(m.outboundInNrMs > 0 ? [`Outbound (excluded from NR): ${formatDuration(m.outboundInNrMs)} (${m.outboundInNrCount} calls)`] : []),
       `Off-Board: ${formatDuration(m.offboardMs)} / ${formatDuration(m.obLimitMs)} (${obIntervals.length} intervals)`,
-      ...obIntervals.map((iv) => `  - ${formatClock(iv.start)} → ${iv.ongoing ? "Active" : formatClock(iv.end)} (${formatDuration(iv.durationMs)})`)
+      ...obIntervals.map((iv) => `  - ${formatClock(iv.start)} → ${iv.ongoing ? "Active" : formatClock(iv.end)} (${formatDuration(iv.durationMs)})`),
+      ...(m.disconnects && m.disconnects.length > 0
+        ? [
+            `Disconnections: ${m.disconnects.length} (${m.voiceDropCount} Voice/SIP, ${formatDuration(m.disconnectDowntimeMs)} total downtime)`,
+            ...m.disconnects.map((d) => `  - ${formatClock(d.start)} → ${d.ongoing ? "Reconnecting" : formatClock(d.end)} (${formatDuration(d.durationMs)}) ${d.channelLabel} [${d.endpoint}]`)
+          ]
+        : ["Disconnections: 0"])
     ];
     if (m.warnings.length > 0) {
       lines.push("Warnings:");
@@ -3523,11 +3840,11 @@ tr:hover td {
     if (!m) return showToast("Nothing to export yet.");
     const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = [["Date", "Start", "End", "Duration", "Seconds", "State", "MatchedRule", "RawLine"]];
-    for (const iv of m.intervals) {
+    for (const iv of buildTimelineRows(m)) {
       rows.push([
         state.selectedDate,
         formatClock(iv.start),
-        iv.ongoing ? "Active" : formatClock(iv.end),
+        iv.ongoing ? (iv.category === "disconnection" ? "Reconnecting" : "Active") : formatClock(iv.end),
         formatDuration(iv.durationMs, true),
         Math.round(iv.durationMs / 1000),
         (STATE_META[iv.category] || { label: iv.category }).label,

@@ -198,18 +198,50 @@ function Read-SharedExtractedLog {
                 $outSb = [System.Text.StringBuilder]::new(16384)
                 foreach ($hl in $headerLines) { [void]$outSb.AppendLine($hl) }
 
-                $marker = 'ice.Voice.MediaVoice - [AgentEvent'
-                $pos = $hPos
-                while ($pos -lt $text.Length) {
-                    $idx = $text.IndexOf($marker, $pos, [System.StringComparison]::Ordinal)
-                    if ($idx -lt 0) { break }
-                    $lineStart = $text.LastIndexOf("`n", $idx)
-                    if ($lineStart -lt 0) { $lineStart = 0 } else { $lineStart++ }
-                    $lineEnd = $text.IndexOf("`n", $idx)
-                    if ($lineEnd -lt 0) { $lineEnd = $text.Length }
-                    $matchedLine = $text.Substring($lineStart, $lineEnd - $lineStart).TrimEnd("`r")
-                    [void]$outSb.AppendLine($matchedLine)
-                    $pos = $lineEnd + 1
+                $markers = @(
+                    'ice.Voice.MediaVoice - [AgentEvent',
+                    'Processing msg [Name] EventDialing',
+                    'Processing msg [Name] EventReleased',
+                    '.OnChannelDisconnected is invoking.',
+                    '.OnChannelOpened is invoking.'
+                )
+                $seenStarts = [System.Collections.Generic.HashSet[int]]::new()
+                $matched = [System.Collections.Generic.List[object]]::new()
+
+                foreach ($marker in $markers) {
+                    $pos = $hPos
+                    $isDisc = ($marker -eq '.OnChannelDisconnected is invoking.')
+                    $isOpen = ($marker -eq '.OnChannelOpened is invoking.')
+                    while ($pos -lt $text.Length) {
+                        $idx = $text.IndexOf($marker, $pos, [System.StringComparison]::Ordinal)
+                        if ($idx -lt 0) { break }
+                        $lineStart = $text.LastIndexOf("`n", $idx)
+                        if ($lineStart -lt 0) { $lineStart = 0 } else { $lineStart++ }
+                        $lineEnd = $text.IndexOf("`n", $idx)
+                        if ($lineEnd -lt 0) { $lineEnd = $text.Length }
+                        if ($seenStarts.Add($lineStart)) {
+                            $matchedLine = $text.Substring($lineStart, $lineEnd - $lineStart).TrimEnd("`r")
+                            $skip = $false
+                            if ($isDisc -or $isOpen) {
+                                if ($matchedLine.IndexOf('[WS_CS]', [System.StringComparison]::Ordinal) -ge 0) {
+                                    $skip = $true
+                                } elseif ($isDisc -and $matchedLine.IndexOf('Cause=null', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                                    $skip = $true
+                                }
+                            }
+                            if (-not $skip) {
+                                $matched.Add([PSCustomObject]@{ Pos = $lineStart; Line = $matchedLine })
+                            }
+                        }
+                        $pos = $lineEnd + 1
+                    }
+                }
+
+                if ($matched.Count -gt 1) {
+                    $matched.Sort([System.Comparison[object]]{ param($a, $b) $a.Pos.CompareTo($b.Pos) })
+                }
+                foreach ($item in $matched) {
+                    [void]$outSb.AppendLine($item.Line)
                 }
                 $content = $outSb.ToString()
             } elseif ($info.Length -le $MaxTailBytes) {
@@ -244,6 +276,16 @@ function Read-SharedExtractedLog {
                     if ($line.IndexOf('[AgentEvent', [System.StringComparison]::Ordinal) -ge 0) {
                         $eventLines.Add($line)
                     }
+                } elseif ($line.IndexOf('Processing msg [Name] EventDialing', [System.StringComparison]::Ordinal) -ge 0 -or
+                          $line.IndexOf('Processing msg [Name] EventReleased', [System.StringComparison]::Ordinal) -ge 0) {
+                    $eventLines.Add($line)
+                } elseif ($line.IndexOf('.OnChannelDisconnected is invoking.', [System.StringComparison]::Ordinal) -ge 0 -and
+                          $line.IndexOf('[WS_CS]', [System.StringComparison]::Ordinal) -lt 0 -and
+                          $line.IndexOf('Cause=null', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                    $eventLines.Add($line)
+                } elseif ($line.IndexOf('.OnChannelOpened is invoking.', [System.StringComparison]::Ordinal) -ge 0 -and
+                          $line.IndexOf('[WS_CS]', [System.StringComparison]::Ordinal) -lt 0) {
+                    $eventLines.Add($line)
                 } elseif ($line.IndexOf('Action Code:', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
                           $line.IndexOf('EventAgentLogin', [System.StringComparison]::Ordinal) -ge 0 -or
                           $line.IndexOf('EventAgentLogout', [System.StringComparison]::Ordinal) -ge 0 -or
@@ -361,7 +403,7 @@ function Get-StatusPayload {
 
     return @{
         ok                 = $true
-        serverVersion      = '2.1'
+        serverVersion      = '2.2'
         watchMode          = $Config.watchMode
         watchPath          = $Config.watchPath
         resolvedPath       = $resolvedPath
@@ -411,7 +453,7 @@ try {
 }
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " IWS Log Tracker v2.1 - Local Live Watcher" -ForegroundColor Cyan
+Write-Host " IWS Log Tracker v2.2 - Local Live Watcher" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
 Write-Host " URL:       $prefix"
 Write-Host " Mode:      $($config.watchMode)"

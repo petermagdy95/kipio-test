@@ -1,6 +1,9 @@
 param(
     [int]$Port = 48721,
-    [switch]$OpenBrowser
+    [switch]$OpenBrowser,
+    [switch]$LocalUI,
+    [string]$LiveUrl = 'https://petermagdy95.github.io/kipio-test/',
+    [string[]]$AllowedOrigins = @('https://petermagdy95.github.io')
 )
 
 Set-StrictMode -Version Latest
@@ -47,10 +50,14 @@ function Load-WatcherConfig {
             $raw = [System.IO.File]::ReadAllText($ConfigPath, [System.Text.Encoding]::UTF8)
             $parsed = $raw | ConvertFrom-Json
             if ($parsed -and $parsed.watchMode -and $parsed.watchPath) {
-                return @{
+                $cfg = @{
                     watchMode = [string]$parsed.watchMode
                     watchPath = [string]$parsed.watchPath
                 }
+                if ($parsed.PSObject.Properties['allowedOrigins'] -and $null -ne $parsed.allowedOrigins) {
+                    $cfg.allowedOrigins = @($parsed.allowedOrigins | ForEach-Object { [string]$_ })
+                }
+                return $cfg
             }
         } catch {
             Write-Warning "Could not read watcher-config.json, falling back to default: $_"
@@ -403,7 +410,7 @@ function Get-StatusPayload {
 
     return @{
         ok                 = $true
-        serverVersion      = '2.2'
+        serverVersion      = '2.3'
         watchMode          = $Config.watchMode
         watchPath          = $Config.watchPath
         resolvedPath       = $resolvedPath
@@ -437,7 +444,67 @@ function Get-QueryParam {
     return [string]$val
 }
 
+function Initialize-OriginAllowlist {
+    param(
+        [int]$Port,
+        [string[]]$ExtraOrigins,
+        [hashtable]$Config
+    )
+    $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    [void]$set.Add("http://localhost:$Port")
+    [void]$set.Add("http://127.0.0.1:$Port")
+
+    foreach ($o in @($ExtraOrigins)) {
+        if ($o) {
+            $norm = ([string]$o).Trim().TrimEnd('/')
+            if ($norm -and $norm -ne '*' -and $norm -ne 'null') {
+                [void]$set.Add($norm)
+            }
+        }
+    }
+    if ($Config.ContainsKey('allowedOrigins') -and $null -ne $Config.allowedOrigins) {
+        foreach ($o in @($Config.allowedOrigins)) {
+            if ($o) {
+                $norm = ([string]$o).Trim().TrimEnd('/')
+                if ($norm -and $norm -ne '*' -and $norm -ne 'null') {
+                    [void]$set.Add($norm)
+                }
+            }
+        }
+    }
+    return $set
+}
+
+function Test-RequestOrigin {
+    param([System.Net.HttpListenerRequest]$Request)
+    $origin = $Request.Headers['Origin']
+    if ([string]::IsNullOrEmpty($origin)) {
+        return @{ allowed = $true; origin = '' }
+    }
+    $norm = ([string]$origin).Trim().TrimEnd('/')
+    if ($script:OriginAllowlist.Contains($norm)) {
+        return @{ allowed = $true; origin = $norm }
+    }
+    return @{ allowed = $false; origin = $norm }
+}
+
+function Apply-CorsHeaders {
+    param(
+        [System.Net.HttpListenerResponse]$Response,
+        [string]$AllowedOrigin
+    )
+    if ($AllowedOrigin) {
+        $Response.Headers['Access-Control-Allow-Origin'] = $AllowedOrigin
+        $Response.Headers['Vary'] = 'Origin'
+        $Response.Headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        $Response.Headers['Access-Control-Allow-Headers'] = 'Content-Type'
+        $Response.Headers['Access-Control-Allow-Private-Network'] = 'true'
+        $Response.Headers['Access-Control-Max-Age'] = '600'
+    }
+}
+
 $config = Load-WatcherConfig
+$script:OriginAllowlist = Initialize-OriginAllowlist -Port $Port -ExtraOrigins $AllowedOrigins -Config $config
 $prefix = "http://localhost:$Port/"
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add($prefix)
@@ -448,24 +515,27 @@ try {
     Write-Host "ERROR: Could not start local server on $prefix" -ForegroundColor Red
     Write-Host "Reason: $_" -ForegroundColor Yellow
     Write-Host "Tip: Another instance may already be running, or corporate policy may block local listeners."
-    Write-Host "Fallback: Open iws-tracker.html directly (or via your GitHub Pages HTTPS link)."
+    Write-Host "Fallback: Open $LiveUrl (with Watch Files) or double-click iws-tracker.html offline."
     exit 1
 }
 
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " IWS Log Tracker v2.2 - Local Live Watcher" -ForegroundColor Cyan
+Write-Host " IWS Log Tracker v2.3 - Local Live Watcher" -ForegroundColor Cyan
 Write-Host "=====================================================" -ForegroundColor Cyan
-Write-Host " URL:       $prefix"
+Write-Host " Local API: $prefix"
+Write-Host " Live UI:   $LiveUrl"
 Write-Host " Mode:      $($config.watchMode)"
 Write-Host " Watching:  $($config.watchPath)"
+Write-Host " Origins:   $(@($script:OriginAllowlist) -join ', ')"
 Write-Host " Keep this window open while tracking. Press Ctrl+C to stop."
 Write-Host ""
 
 if ($OpenBrowser) {
+    $targetUrl = if ($LocalUI) { $prefix } else { $LiveUrl }
     try {
-        Start-Process $prefix
+        Start-Process $targetUrl
     } catch {
-        Write-Warning "Could not auto-open browser. Open $prefix manually."
+        Write-Warning "Could not auto-open browser. Open $targetUrl manually."
     }
 }
 
@@ -478,10 +548,26 @@ try {
         $method = $request.HttpMethod.ToUpperInvariant()
 
         try {
+            $originCheck = Test-RequestOrigin -Request $request
+            if (-not $originCheck.allowed) {
+                Send-JsonResponse -Response $response -Data @{ ok = $false; error = 'Origin not allowed.' } -StatusCode 403
+                continue
+            }
+            if ($originCheck.origin) {
+                Apply-CorsHeaders -Response $response -AllowedOrigin $originCheck.origin
+            }
+            if ($method -eq 'OPTIONS') {
+                Send-BytesResponse -Response $response -Bytes @() -ContentType 'text/plain' -StatusCode 204
+                continue
+            }
+
             if ($method -eq 'GET' -and ($path -eq '/' -or $path -eq '/iws-tracker.html' -or $path -eq '/index.html')) {
                 if (Test-Path -LiteralPath $HtmlPath -PathType Leaf) {
                     $bytes = [System.IO.File]::ReadAllBytes($HtmlPath)
                     Send-BytesResponse -Response $response -Bytes $bytes -ContentType 'text/html; charset=utf-8'
+                } elseif ($LiveUrl) {
+                    $response.RedirectLocation = $LiveUrl
+                    Send-BytesResponse -Response $response -Bytes @() -ContentType 'text/plain' -StatusCode 302
                 } else {
                     Send-JsonResponse -Response $response -Data @{ ok = $false; error = 'iws-tracker.html not found next to live-server.ps1' } -StatusCode 404
                 }

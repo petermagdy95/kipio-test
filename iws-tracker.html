@@ -1210,6 +1210,7 @@ tr:hover td {
     <p>Drop one or more <code>log.*.log*</code> files anywhere on this window, load your entire <code>D:\GCTI\Interaction Workspace</code> folder (SIP logs are skipped automatically), paste lines in Log Inspector, or start a live Demo Shift.</p>
     <div class="empty-actions">
       <button type="button" class="btn btn-primary" id="btnEmptyLoad">Choose Folder</button>
+      <button type="button" class="btn btn-soft hidden" id="btnEmptyConnectWatcher">Connect Local Watcher</button>
       <button type="button" class="btn btn-soft hidden" id="btnEmptyWatchFiles">Watch Files (Auto)</button>
       <button type="button" class="btn" id="btnEmptyLoadFiles">Choose Files</button>
       <button type="button" class="btn" id="btnEmptyDemo">Start Demo Shift</button>
@@ -1543,7 +1544,10 @@ tr:hover td {
             <span class="metric-badge" id="watcherStatusBadge">Not Connected</span>
           </div>
           <div id="watcherOfflineMsg" class="muted" style="font-size:12.5px;">
-            Open this app via <code>start-live-tracker.bat</code> (<code>http://localhost:48721/</code>) to enable background auto-streaming of active IWS log files without locking them.
+            Run <code>start-live-tracker.bat</code> on your laptop to stream local IWS logs directly into this page (works on both GitHub Pages and <code>http://localhost:48721/</code>).
+            <div class="form-row" style="margin-top:10px;">
+              <button type="button" class="btn btn-primary" id="btnConnectWatcher">Connect Local Watcher</button>
+            </div>
           </div>
           <div id="watcherControls" class="hidden">
             <div class="field">
@@ -1700,6 +1704,8 @@ tr:hover td {
     lastMetrics: null,
     // Watcher state
     watcherConnected: false,
+    watcherBaseUrl: "",
+    watcherMode: "none", // none | same-origin | bridge
     watcherTimer: null,
     watcherLastSig: "",
     // Directory/File handle watch
@@ -3568,74 +3574,137 @@ tr:hover td {
     }
   }
 
-  // Local PowerShell Watcher Integration
-  async function initLocalWatcher() {
+  // Local PowerShell Watcher Integration (supports both same-origin localhost and GitHub Pages bridge)
+  const DEFAULT_LOCAL_WATCHER_URL = "http://localhost:48721";
+
+  function watcherApi(path) {
+    return `${state.watcherBaseUrl}${path}`;
+  }
+
+  async function fetchWithTimeout(url, opts, timeoutMs) {
+    if (typeof AbortController === "function") {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal }));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return fetch(url, opts);
+  }
+
+  async function initLocalWatcher(manualTrigger) {
     if (location.protocol !== "http:" && location.protocol !== "https:") {
       renderDiagnostics();
+      if (manualTrigger) {
+        showToast("Local watcher requires http://localhost:48721/ or GitHub Pages (https://).");
+      }
       return;
     }
-    try {
-      const res = await fetch("/api/status", { cache: "no-store" });
-      if (!res.ok) throw new Error("not watcher");
-      const data = await res.json();
-      if (!data.ok) throw new Error("bad status");
 
-      state.watcherConnected = true;
-      populateWatcherUI(data);
+    const isLocalHost = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const candidates = isLocalHost ? [""] : [DEFAULT_LOCAL_WATCHER_URL];
+    let matchedBase = null;
+    let statusData = null;
+
+    for (const base of candidates) {
+      try {
+        const res = await fetchWithTimeout(`${base}/api/status`, { cache: "no-store" }, 2500);
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data && data.ok) {
+          matchedBase = base;
+          statusData = data;
+          break;
+        }
+      } catch {
+        // Not running or blocked
+      }
+    }
+
+    if (matchedBase === null) {
+      state.watcherConnected = false;
+      state.watcherMode = "none";
+      const emptyBtn = $("btnEmptyConnectWatcher");
+      if (emptyBtn && !isLocalHost) emptyBtn.classList.remove("hidden");
       renderDiagnostics();
+      if (manualTrigger) {
+        showToast("Local watcher not found on localhost:48721 — start start-live-tracker.bat first.");
+      }
+      return;
+    }
 
-      let pulling = false;
-      const poll = async () => {
-        if (pulling) return;
-        if (state.isDemo || state.sourceKind === "paste" || state.sourceKind === "file" || state.sourceKind === "folder" || state.sourceKind === "handle") {
+    state.watcherBaseUrl = matchedBase;
+    state.watcherConnected = true;
+    state.watcherMode = matchedBase === "" ? "same-origin" : "bridge";
+    const emptyBtn = $("btnEmptyConnectWatcher");
+    if (emptyBtn) emptyBtn.classList.add("hidden");
+    populateWatcherUI(statusData);
+    renderDiagnostics();
+
+    if (manualTrigger) {
+      stopHandleWatch();
+      state.isDemo = false;
+      state.sourceKind = "watcher";
+      state.watcherLastSig = "";
+      state.firedWarningKeys.clear();
+      showToast("Connected to local watcher.");
+    }
+
+    if (state.watcherTimer) {
+      clearInterval(state.watcherTimer);
+      state.watcherTimer = null;
+    }
+
+    let pulling = false;
+    const poll = async () => {
+      if (pulling) return;
+      if (state.isDemo || state.sourceKind === "paste" || state.sourceKind === "file" || state.sourceKind === "folder" || state.sourceKind === "handle") {
+        return;
+      }
+      pulling = true;
+      try {
+        const qs = new URLSearchParams({ since: state.watcherLastSig });
+        const lr = await fetch(watcherApi(`/api/log?${qs.toString()}`), { cache: "no-store" });
+        if (!lr.ok) {
+          $("lastSyncText").textContent = "Waiting for log file…";
           return;
         }
-        pulling = true;
-        try {
-          const qs = new URLSearchParams({ since: state.watcherLastSig });
-          const lr = await fetch(`/api/log?${qs.toString()}`, { cache: "no-store" });
-          if (!lr.ok) {
-            $("lastSyncText").textContent = "Waiting for log file…";
-            return;
-          }
-          const payload = await lr.json();
-          if (payload.unchanged) {
-            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
-            return;
-          }
-          state.watcherLastSig = payload.signature || "";
-          state.sourceKind = "watcher";
-          if (payload.multiFile && Array.isArray(payload.files)) {
-            const loaded = payload.files.map((f) => ({
-              name: f.name,
-              content: f.content || "",
-              lastModified: Date.parse(f.lastWriteTime || "") || 0,
-              size: f.sizeBytes || (f.content || "").length
-            }));
-            state.sourceName = `${loaded.length} log files`;
-            state.rawLog = "";
-            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.skippedSipCount ? ` (${payload.skippedSipCount} SIP skipped)` : ""}`;
-            processFileBatch(loaded, true, { skippedSipCount: payload.skippedSipCount || 0 });
-          } else {
-            state.sourceName = payload.fileName || "IWS Log";
-            state.rawLog = payload.content || "";
-            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.truncated ? " (last 2MB)" : ""}`;
-            parseLogText(state.rawLog, state.sourceName, true);
-          }
-        } catch {
-          $("lastSyncText").textContent = "Watcher disconnected";
-          $("sourceDot").className = "dot error";
-        } finally {
-          pulling = false;
+        const payload = await lr.json();
+        if (payload.unchanged) {
+          $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
+          return;
         }
-      };
+        state.watcherLastSig = payload.signature || "";
+        state.sourceKind = "watcher";
+        if (payload.multiFile && Array.isArray(payload.files)) {
+          const loaded = payload.files.map((f) => ({
+            name: f.name,
+            content: f.content || "",
+            lastModified: Date.parse(f.lastWriteTime || "") || 0,
+            size: f.sizeBytes || (f.content || "").length
+          }));
+          state.sourceName = `${loaded.length} log files`;
+          state.rawLog = "";
+          $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.skippedSipCount ? ` (${payload.skippedSipCount} SIP skipped)` : ""}`;
+          processFileBatch(loaded, true, { skippedSipCount: payload.skippedSipCount || 0 });
+        } else {
+          state.sourceName = payload.fileName || "IWS Log";
+          state.rawLog = payload.content || "";
+          $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.truncated ? " (last 2MB)" : ""}`;
+          parseLogText(state.rawLog, state.sourceName, true);
+        }
+      } catch {
+        $("lastSyncText").textContent = "Watcher disconnected";
+        $("sourceDot").className = "dot error";
+      } finally {
+        pulling = false;
+      }
+    };
 
-      await poll();
-      state.watcherTimer = setInterval(poll, 2000);
-    } catch {
-      state.watcherConnected = false;
-      renderDiagnostics();
-    }
+    await poll();
+    state.watcherTimer = setInterval(poll, 2000);
   }
 
   function populateWatcherUI(status) {
@@ -3657,7 +3726,7 @@ tr:hover td {
 
   async function saveWatcherConfig(mode, path) {
     try {
-      const res = await fetch("/api/config", {
+      const res = await fetch(watcherApi("/api/config"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ watchMode: mode, watchPath: path })
@@ -3682,7 +3751,7 @@ tr:hover td {
     const dir = $("watchPathInput").value.trim();
     try {
       const qs = dir ? `?dir=${encodeURIComponent(dir)}` : "";
-      const res = await fetch(`/api/list-logs${qs}`, { cache: "no-store" });
+      const res = await fetch(watcherApi(`/api/list-logs${qs}`), { cache: "no-store" });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         showToast(data.error || "Could not list folder.");
@@ -3781,7 +3850,13 @@ tr:hover td {
     const items = [
       { k: "Protocol", v: location.protocol, ok: true },
       { k: "Folder Auto-Watch", v: hasDir ? "Supported" : "Needs HTTPS / localhost", ok: hasDir },
-      { k: "Live Watcher (PowerShell)", v: state.watcherConnected ? "Connected" : "Not running", ok: state.watcherConnected },
+      {
+        k: "Live Watcher (PowerShell)",
+        v: state.watcherConnected
+          ? (state.watcherMode === "bridge" ? "Connected (Live Bridge → localhost:48721)" : "Connected (localhost)")
+          : "Not running",
+        ok: state.watcherConnected
+      },
       { k: "Single File Handle API", v: hasFile ? "Supported" : "Unavailable", ok: hasFile },
       { k: "Notifications API", v: ("Notification" in window) ? Notification.permission : "Unavailable", ok: ("Notification" in window) && Notification.permission === "granted" }
     ];
@@ -4121,6 +4196,8 @@ tr:hover td {
     $("btnSaveWatcher").addEventListener("click", () => {
       saveWatcherConfig($("watchModeSelect").value, $("watchPathInput").value.trim());
     });
+    $("btnConnectWatcher").addEventListener("click", () => initLocalWatcher(true));
+    $("btnEmptyConnectWatcher").addEventListener("click", () => initLocalWatcher(true));
     $("btnListLogs").addEventListener("click", listWatcherLogs);
     $("detectedFoldersList").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-pick-folder]");

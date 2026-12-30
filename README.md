@@ -6,37 +6,37 @@ No external CDNs, no internet uploads, no admin rights — all parsing happens s
 
 ---
 
-## Option 1 (Recommended for Work Laptops) — GitHub Pages (`https://`)
+## Option 1 (Recommended) — Live GitHub Pages + Local `.bat` Bridge
 
-Hosting this repo on **GitHub Pages** gives Edge/Chrome a secure `https://` origin so **`Watch IWS Folder (Auto)`** works with **zero scripts and zero installs** — nothing is ever uploaded from your laptop.
+Always loads the latest dashboard from **GitHub Pages (`https://petermagdy95.github.io/kipio-test/`)** while streaming your local IWS logs directly from **`http://localhost:48721`** on your own laptop — **no log data is ever uploaded to GitHub or the internet**.
 
-1. Push this folder to a GitHub repository (`Log files/` and `*.log` are already in `.gitignore` so your private work logs are never uploaded).
-2. In GitHub → **Settings → Pages** → deploy from `main` branch (`/ (root)`).
-3. Open `https://<your-username>.github.io/<repo-name>/` in Edge or Chrome on your work laptop.
-4. Click **Watch Folder (Auto)** and select `D:\GCTI\Interaction Workspace`.
-   - **If Edge/Chrome says *"Can't open this folder"* (contains system files):** click **Watch Files (Auto)** instead, go into `D:\GCTI\Interaction Workspace`, select your `log.*.log` / `.log.1` files directly (`Ctrl+A` is safe—`IWSIPEndpoint_*` SIP logs are skipped automatically), and click **Open**.
-5. The tracker polls every 3 seconds, caches unchanged rolled `.log.1` files, and tracks your active shift live.
+1. Copy **`start-live-tracker.bat`** and **`live-server.ps1`** to your work laptop (you don't even need to re-download `iws-tracker.html` when the site updates).
+2. Double-click **`start-live-tracker.bat`**.
+   - It starts the local watcher on `http://localhost:48721/` (reads active logs with `FileShare.ReadWrite`, skips `IWSIPEndpoint_*`, never locks IWS).
+   - It opens `https://petermagdy95.github.io/kipio-test/` automatically.
+   - If Chrome/Edge shows a one-time prompt asking to allow the site to access your local network, click **Allow**.
+3. **Security:** `live-server.ps1` enforces a strict origin allowlist (`https://petermagdy95.github.io`, `http://localhost:48721`, `http://127.0.0.1:48721`). Requests from any other website or `Origin: null` are rejected with `403 Forbidden`.
+   - You can pass `-LocalUI` to `live-server.ps1` to open the offline local copy at `http://localhost:48721/` instead.
 
 ---
 
-## Option 2 — Standalone Offline HTML (`file://`)
+## Option 2 — Zero-Script GitHub Pages (`https://`)
+
+If corporate policy blocks `.bat` or PowerShell scripts:
+
+1. Open `https://petermagdy95.github.io/kipio-test/` in Edge or Chrome on your work laptop.
+2. Click **Watch Folder (Auto)** and select `D:\GCTI\Interaction Workspace`.
+   - **If Edge/Chrome says *"Can't open this folder"* (contains system files):** click **Watch Files (Auto)** instead, go into `D:\GCTI\Interaction Workspace`, select your `log.*.log` / `.log.1` files directly (`Ctrl+A` is safe—`IWSIPEndpoint_*` SIP logs are skipped automatically), and click **Open**.
+3. The tracker polls every 3 seconds, caches unchanged rolled `.log.1` files, and tracks your active shift live.
+
+---
+
+## Option 3 — Standalone Offline HTML (`file://`)
 
 1. Double-click **`iws-tracker.html`**.
 2. Click **Load Folder** (or drag and drop multiple `log.*.log*` files onto the page).
    - `IWSIPEndpoint_*` files are automatically skipped.
    - Use **Demo Shift** to preview live timers and warnings without loading a log file.
-
----
-
-## Option 3 — Optional Local PowerShell Watcher
-
-If your work laptop allows local PowerShell scripts and you prefer running completely offline:
-
-1. Double-click **`start-live-tracker.bat`**.
-2. Open `http://localhost:48721/` (opens automatically).
-3. Go to **Limits & Watcher Settings** → select **Folder** mode and pick `D:\GCTI\Interaction Workspace`.
-   - Reads active logs with `FileShare.ReadWrite` so IWS is never locked.
-   - Pre-filters 20–30 MB logs in memory and caches rolled files.
 
 ---
 

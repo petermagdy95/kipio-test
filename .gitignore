@@ -1,0 +1,7 @@
+Log files/
+log files/
+watcher-config.json
+.impeccable/
+*.log
+*.log.*
+!sample-iws.log

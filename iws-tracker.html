@@ -1,0 +1,3659 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IWS Log Tracker</title>
+<style>
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --surface-sunk: #eef2f6;
+  --border: #dde3ec;
+  --border-strong: #c5cedb;
+  --text: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #4e5d73;
+  --accent: #0369a1;
+  --accent-soft: #e0f2fe;
+
+  --ready: #047857;
+  --ready-bg: #ecfdf5;
+  --ready-border: #a7f3d0;
+
+  --break: #0369a1;
+  --break-bg: #f0f9ff;
+  --break-border: #bae6fd;
+
+  --notready: #b45309;
+  --notready-bg: #fffbeb;
+  --notready-border: #fde68a;
+
+  --offboard: #6d28d9;
+  --offboard-bg: #f5f3ff;
+  --offboard-border: #ddd6fe;
+
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+
+  --warn: #92400e;
+  --warn-bg: #fffbeb;
+  --warn-border: #fcd34d;
+
+  --idle: #475569;
+  --idle-bg: #f1f5f9;
+  --idle-border: #cbd5e1;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --radius: 10px;
+  --radius-sm: 7px;
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+}
+
+html[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-alt: #172033;
+  --surface-sunk: #0e1525;
+  --border: #253147;
+  --border-strong: #354563;
+  --text: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-soft: #0c2b44;
+
+  --ready: #34d399;
+  --ready-bg: #06281f;
+  --ready-border: #0e5a44;
+
+  --break: #38bdf8;
+  --break-bg: #08263b;
+  --break-border: #114c75;
+
+  --notready: #fbbf24;
+  --notready-bg: #2e1f05;
+  --notready-border: #664208;
+
+  --offboard: #a78bfa;
+  --offboard-bg: #20143b;
+  --offboard-border: #482e82;
+
+  --danger: #f87171;
+  --danger-bg: #321012;
+  --danger-border: #7a2328;
+
+  --warn: #fbbf24;
+  --warn-bg: #2e1e06;
+  --warn-border: #784f0a;
+
+  --idle: #94a3b8;
+  --idle-bg: #1e293b;
+  --idle-border: #334155;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+}
+
+.mono, .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-sunk);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+  border: 2px solid var(--surface-sunk);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* App Shell */
+.app {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  border: 1px solid var(--break-border);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.source-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--idle);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.dot.live { background: var(--ready); }
+.dot.warn { background: var(--notready); }
+.dot.error { background: var(--danger); }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: #0369a1;
+  border-color: #0369a1;
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+  background: #0369a1;
+  border-color: #0369a1;
+}
+.btn-soft {
+  background: var(--accent-soft);
+  border-color: var(--break-border);
+  color: var(--accent);
+}
+.btn-soft:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+.btn-danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.btn-icon {
+  padding: 6px 8px;
+}
+.btn.active {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}
+
+.select-compact {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 500;
+  font-size: 12.5px;
+}
+
+/* Status Banner / Simulation Bar */
+.status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin-bottom: 14px;
+}
+
+.status-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--idle-bg);
+  color: var(--idle);
+}
+.state-pill.ready { background: var(--ready-bg); border-color: var(--ready-border); color: var(--ready); }
+.state-pill.break_short,
+.state-pill.break_long { background: var(--break-bg); border-color: var(--break-border); color: var(--break); }
+.state-pill.not_ready { background: var(--notready-bg); border-color: var(--notready-border); color: var(--notready); }
+.state-pill.offboard { background: var(--offboard-bg); border-color: var(--offboard-border); color: var(--offboard); }
+.state-pill.login { background: var(--accent-soft); border-color: var(--break-border); color: var(--accent); }
+.state-pill.logout { background: var(--idle-bg); border-color: var(--idle-border); color: var(--idle); }
+.state-pill.unlogged { background: var(--surface-sunk); border-color: var(--border-strong); color: var(--text-muted); }
+
+.status-meta {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.clock-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.clock-chip.paused {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+/* Warnings Banner */
+.warnings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+  font-size: 13px;
+}
+.alert-banner.exceeded {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.alert-banner .alert-detail {
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-left: auto;
+  font-size: 12px;
+}
+
+/* Demo / Simulation Controls */
+.sim-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-alt);
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.sim-bar strong {
+  color: var(--text);
+  margin-right: 4px;
+}
+.sim-bar .btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+/* Empty State */
+.empty-panel {
+  text-align: center;
+  padding: 44px 24px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+}
+.empty-panel h2 {
+  margin: 12px 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.empty-panel p {
+  margin: 0 auto 18px;
+  max-width: 520px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Summary Metrics Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1020px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .app {
+    padding: 12px 12px 32px;
+  }
+}
+
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.metric-card.state-warning {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+.metric-card.state-exceeded {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.metric-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.metric-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.metric-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+}
+.metric-badge.ok { background: var(--ready-bg); border-color: var(--ready-border); color: var(--ready); }
+.metric-badge.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+.metric-badge.exceeded { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+
+.metric-value {
+  font-size: clamp(21px, 2vw, 26px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.metric-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.metric-card.state-warning .metric-sub,
+.metric-card.state-exceeded .metric-sub {
+  color: var(--text-secondary);
+}
+
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-sunk);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.fill-ready { background: var(--ready); }
+.fill-break { background: var(--break); }
+.fill-notready { background: var(--notready); }
+.fill-offboard { background: var(--offboard); }
+.fill-danger { background: var(--danger); }
+
+/* Break Slots Strip */
+.section-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 14px;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.section-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.slots-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.slot-item {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slot-item.in-progress {
+  background: var(--break-bg);
+  border-color: var(--break-border);
+}
+.slot-item.used {
+  background: var(--surface-sunk);
+  border-color: var(--border);
+}
+.slot-item.over {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+.slot-item.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+.slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.slot-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+.slot-status {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.slot-item.in-progress .slot-status { color: var(--break); border-color: var(--break-border); }
+.slot-item.over .slot-status { color: var(--danger); border-color: var(--danger-border); }
+.slot-item.warn .slot-status { color: var(--warn); border-color: var(--warn-border); }
+.slot-item.used .slot-status { color: var(--ready); border-color: var(--ready-border); }
+
+.slot-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabs */
+.tabs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.tab-btn {
+  padding: 9px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+}
+.tab-btn:hover {
+  color: var(--text);
+}
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab-panel {
+  display: none;
+}
+.tab-panel.active {
+  display: block;
+}
+
+/* Timeline Bar */
+.timeline-wrap {
+  margin-bottom: 14px;
+}
+.timeline-bar {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-sunk);
+}
+.tl-seg {
+  height: 100%;
+  min-width: 3px;
+  border-right: 1px solid rgba(255,255,255,0.28);
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+.tl-seg:last-child { border-right: none; }
+.tl-seg:hover { filter: brightness(1.12); }
+.tl-seg.ready { background: var(--ready); }
+.tl-seg.break_short { background: #0ea5e9; }
+.tl-seg.break_long { background: #0369a1; }
+.tl-seg.not_ready { background: var(--notready); }
+.tl-seg.offboard { background: var(--offboard); }
+.tl-seg.login { background: #64748b; }
+.tl-seg.logout { background: #94a3b8; }
+.tl-seg.unlogged { background: repeating-linear-gradient(-45deg, var(--surface-sunk), var(--surface-sunk) 5px, var(--border) 5px, var(--border) 10px); }
+
+.timeline-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+/* Tables */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+th, td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+th {
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  position: sticky;
+  top: 0;
+}
+tr:last-child td {
+  border-bottom: none;
+}
+tr:hover td {
+  background: var(--surface-alt);
+}
+.raw-snippet {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  max-width: 440px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raw-snippet.expanded {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Inspector & Rules */
+.two-col {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 14px;
+}
+@media (max-width: 960px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.field small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.field input[type="text"],
+.field input[type="number"],
+.field textarea,
+.field select {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  color: var(--text);
+}
+.field textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  resize: vertical;
+  min-height: 60px;
+}
+
+.log-viewer {
+  max-height: 460px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.log-row {
+  display: grid;
+  grid-template-columns: 44px 104px 1fr auto;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+.log-row:last-child { border-bottom: none; }
+.log-row.ignored { opacity: 0.72; }
+.log-ln { color: var(--text-muted); text-align: right; user-select: none; }
+.log-text { white-space: pre-wrap; word-break: break-all; }
+.log-tag {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  text-align: center;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.log-tag.ready { background: var(--ready-bg); border-color: var(--ready-border); color: var(--ready); }
+.log-tag.break_short,
+.log-tag.break_long { background: var(--break-bg); border-color: var(--break-border); color: var(--break); }
+.log-tag.not_ready { background: var(--notready-bg); border-color: var(--notready-border); color: var(--notready); }
+.log-tag.offboard { background: var(--offboard-bg); border-color: var(--offboard-border); color: var(--offboard); }
+.log-tag.login { background: var(--accent-soft); border-color: var(--break-border); color: var(--accent); }
+.log-tag.logout { background: var(--idle-bg); border-color: var(--idle-border); color: var(--idle); }
+
+.inline-rule-btn {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+.inline-rule-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Diagnostics Grid */
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.diag-item {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+.diag-key { font-size: 11.5px; color: var(--text-muted); }
+.diag-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+.diag-val.yes { color: var(--ready); }
+.diag-val.no { color: var(--notready); }
+
+/* Slot Editor Table */
+.slot-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 110px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.slot-editor-row input,
+.slot-editor-row select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+}
+
+.limits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Drag-and-drop overlay */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 132, 199, 0.14);
+  backdrop-filter: blur(2px);
+  border: 3px dashed var(--accent);
+  z-index: 900;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.drop-overlay.show {
+  display: flex;
+}
+.drop-card {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 24px 36px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+.drop-card h3 { margin: 8px 0 4px; font-size: 18px; }
+.drop-card p { margin: 0; color: var(--text-secondary); }
+
+/* Quick Rule Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 950;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-backdrop.show {
+  display: flex;
+}
+.modal-box {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-md);
+}
+.modal-box h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.modal-box p {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  background: var(--text);
+  color: var(--surface);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  z-index: 1000;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--text-muted); }
+.file-chip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.file-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+.file-chip:hover {
+  border-color: var(--accent);
+}
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+</style>
+</head>
+<body>
+
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-card">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+    <h3>Drop your IWS log file</h3>
+    <p>Parsed 100% locally in this browser tab. Nothing is uploaded.</p>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <polyline points="12 7 12 12 15.5 14"/>
+        </svg>
+      </div>
+      <div>
+        <h1>IWS Log Tracker</h1>
+        <div class="source-line">
+          <span class="dot" id="sourceDot"></span>
+          <span id="sourceLabel">No log loaded</span>
+          <span id="lastSyncText" class="muted"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="file" id="fileInput" multiple class="hidden" />
+      <input type="file" id="folderInput" webkitdirectory multiple class="hidden" />
+      <button type="button" class="btn btn-primary" id="btnLoadFile">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Load Logs
+      </button>
+      <button type="button" class="btn" id="btnLoadFolder" title="Load all IWS log files from a folder (skips IWSIPEndpoint_* SIP logs)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Load Folder
+      </button>
+      <button type="button" class="btn btn-soft hidden" id="btnWatchHandle" title="Auto-re-read your IWS folder every 3 seconds with zero scripts">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span id="watchHandleLabel">Watch IWS Folder (Auto)</span>
+      </button>
+      <select id="demoScenarioSelect" class="select-compact" aria-label="Demo scenario">
+        <option value="normal">Demo: Normal Shift</option>
+        <option value="warning">Demo: Near Limit</option>
+        <option value="exceeded">Demo: Limit Exceeded</option>
+      </select>
+      <button type="button" class="btn" id="btnDemoShift">Demo Shift</button>
+      <button type="button" class="btn btn-icon" id="btnMute" title="Toggle warning sound">
+        <svg id="iconSoundOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="iconSoundOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button type="button" class="btn btn-icon" id="btnTheme" title="Switch light/dark theme">
+        <svg id="iconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="iconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Status Strip -->
+  <section class="status-strip hidden" id="statusStrip">
+    <div class="status-now">
+      <span class="state-pill" id="currentStatePill">Idle</span>
+      <span class="status-meta">
+        In state: <strong class="mono" id="currentStateDuration">00:00</strong>
+        &middot; Logged in: <strong class="mono" id="loginTimeText">--:--:--</strong>
+        &middot; Shift: <strong class="mono" id="shiftDurationText">00:00:00</strong>
+      </span>
+    </div>
+    <div class="form-row">
+      <select id="shiftDateSelect" class="select-compact hidden" aria-label="Shift Date"></select>
+      <span class="clock-chip" id="clockModeChip">
+        <span class="dot live" id="clockDot"></span>
+        <span id="clockModeText">Live clock active</span>
+      </span>
+      <label class="checkbox-row hidden" style="margin:0; font-size:12px;" id="forceLiveWrap">
+        <input type="checkbox" id="chkForceLive" />
+        Treat as live
+      </label>
+    </div>
+  </section>
+
+  <!-- Active Warnings -->
+  <section class="warnings-stack" id="warningsStack"></section>
+
+  <!-- Simulate Event Bar (shown in Demo mode or when toggled) -->
+  <section class="sim-bar hidden" id="simBar">
+    <strong>Simulate Event:</strong>
+    <button type="button" class="btn" data-sim="ready">Ready</button>
+    <button type="button" class="btn" data-sim="break_short">Short Break (15m)</button>
+    <button type="button" class="btn" data-sim="break_long">Lunch (30m)</button>
+    <button type="button" class="btn" data-sim="not_ready">Not Ready</button>
+    <button type="button" class="btn" data-sim="offboard">Not Ready — Offboard</button>
+    <button type="button" class="btn" data-sim="logout">Logout</button>
+    <button type="button" class="btn" id="btnResetDemo" style="margin-left:auto;">Reset Demo</button>
+  </section>
+
+  <!-- Empty State -->
+  <section class="empty-panel" id="emptyPanel">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--accent)">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="8" y1="13" x2="16" y2="13"/>
+      <line x1="8" y1="17" x2="13" y2="17"/>
+    </svg>
+    <h2>Load IWS log files to begin tracking</h2>
+    <p>Drop one or more <code>log.*.log*</code> files anywhere on this window, load your entire <code>D:\GCTI\Interaction Workspace</code> folder (SIP logs are skipped automatically), paste lines in Log Inspector, or start a live Demo Shift.</p>
+    <div class="empty-actions">
+      <button type="button" class="btn btn-primary" id="btnEmptyLoad">Choose Folder</button>
+      <button type="button" class="btn" id="btnEmptyLoadFiles">Choose Files</button>
+      <button type="button" class="btn" id="btnEmptyDemo">Start Demo Shift</button>
+      <button type="button" class="btn" id="btnEmptyPaste">Paste Log Lines</button>
+    </div>
+  </section>
+
+  <!-- KPI Cards -->
+  <section class="kpi-grid hidden" id="kpiGrid">
+    <div class="metric-card" id="cardLogin">
+      <div class="metric-head">
+        <span class="metric-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ready)"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Shift &amp; Login
+        </span>
+        <span class="metric-badge ok" id="badgeLogin">Active</span>
+      </div>
+      <div class="metric-value mono" id="valLoginTime">--:--:--</div>
+      <div class="metric-sub">
+        <span id="subReadyTotal">Ready: 00:00</span>
+        <span id="subShiftSpan">Shift: 00:00</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill fill-ready" id="barReadyPct" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="metric-card" id="cardBreaks">
+      <div class="metric-head">
+        <span class="metric-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--break)"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+          Breaks Remaining
+        </span>
+        <span class="metric-badge ok" id="badgeBreaks">3 left</span>
+      </div>
+      <div class="metric-value mono" id="valBreaksLeft">60:00</div>
+      <div class="metric-sub">
+        <span id="subBreaksUsed">Used: 00:00 / 60:00</span>
+        <span id="subBreaksCount">3 of 3 left</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill fill-break" id="barBreaks" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="metric-card" id="cardNotReady">
+      <div class="metric-head">
+        <span class="metric-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--notready)"><circle cx="12" cy="12" r="9"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+          Not Ready
+        </span>
+        <span class="metric-badge ok" id="badgeNotReady">OK</span>
+      </div>
+      <div class="metric-value mono" id="valNotReady">00:00</div>
+      <div class="metric-sub">
+        <span id="subNotReadyLimit">Limit: 15:00</span>
+        <span id="subNotReadyLeft">15:00 left</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill fill-notready" id="barNotReady" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="metric-card" id="cardOffboard">
+      <div class="metric-head">
+        <span class="metric-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--offboard)"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Not Ready — Offboard
+        </span>
+        <span class="metric-badge ok" id="badgeOffboard">OK</span>
+      </div>
+      <div class="metric-value mono" id="valOffboard">00:00</div>
+      <div class="metric-sub">
+        <span id="subOffboardLimit">Limit: 30:00</span>
+        <span id="subOffboardLeft">30:00 left</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill fill-offboard" id="barOffboard" style="width:0%"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Break Slots Card -->
+  <section class="section-card hidden" id="slotsCard">
+    <div class="section-head">
+      <h2>Daily Break Allowance</h2>
+      <span class="section-meta" id="slotsMeta">Two 15 min breaks + one 30 min lunch (60 min total)</span>
+    </div>
+    <div class="slots-row" id="slotsRow"></div>
+  </section>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs-nav" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="timeline" role="tab">Shift Timeline &amp; History</button>
+    <button type="button" class="tab-btn" data-tab="inspector" role="tab">Log Inspector &amp; Rules</button>
+    <button type="button" class="tab-btn" data-tab="settings" role="tab">Limits &amp; Watcher Settings</button>
+  </nav>
+
+  <!-- Tab 1: Timeline & History -->
+  <section class="tab-panel active" id="tab-timeline">
+    <div class="section-card">
+      <div class="section-head">
+        <h2>Shift Timeline</h2>
+        <div class="form-row">
+          <select id="filterStateSelect" class="select-compact" aria-label="Filter intervals">
+            <option value="all">All States</option>
+            <option value="ready">Ready</option>
+            <option value="break">All Breaks</option>
+            <option value="break_short">Short Break (15m)</option>
+            <option value="break_long">Lunch (30m)</option>
+            <option value="not_ready">Not Ready</option>
+            <option value="offboard">Not Ready — Offboard</option>
+            <option value="login">Login</option>
+            <option value="logout">Logout</option>
+          </select>
+          <button type="button" class="btn" id="btnCopySummary">Copy Summary</button>
+          <button type="button" class="btn" id="btnExportCsv">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="timeline-bar" id="timelineBar"></div>
+        <div class="timeline-axis">
+          <span id="tlStart">--:--</span>
+          <span id="tlMid"></span>
+          <span id="tlEnd">--:--</span>
+        </div>
+        <div class="timeline-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--ready)"></span>Ready</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#0ea5e9"></span>Short Break</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#0369a1"></span>Lunch</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--notready)"></span>Not Ready</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--offboard)"></span>Offboard</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#64748b"></span>Login / Logout</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th>State</th>
+              <th>Matched Rule</th>
+              <th>Log Line (click to expand)</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="6" class="muted" style="text-align:center; padding:20px;">No events parsed yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Log Inspector & Rules -->
+  <section class="tab-panel" id="tab-inspector">
+    <div class="two-col">
+      <div class="section-card">
+        <div class="section-head">
+          <h2>Paste &amp; Inspect Raw Log</h2>
+          <span class="section-meta" id="inspectorStats">0 lines</span>
+        </div>
+        <div class="field">
+          <label for="pasteLogArea">Paste raw IWS log lines</label>
+          <textarea id="pasteLogArea" rows="5" placeholder="2026-12-30 08:00:02 INFO EventAgentLogin..."></textarea>
+        </div>
+        <div class="form-row" style="margin-bottom:12px;">
+          <button type="button" class="btn btn-primary" id="btnParsePaste">Parse Pasted Log</button>
+          <input type="text" id="searchLogInput" placeholder="Filter lines..." style="flex:1; min-width:140px; padding:6px 9px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-alt);" />
+          <label class="checkbox-row" style="margin:0;">
+            <input type="checkbox" id="chkOnlyMatched" />
+            Matched only
+          </label>
+        </div>
+        <div class="log-viewer" id="logViewer">
+          <div style="padding:18px; text-align:center; font-family:var(--font-sans); font-size:13px;" class="muted">Load or paste a log file to inspect classification line by line.</div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head">
+          <h2>Parser Rules (Priority Order)</h2>
+          <div class="form-row">
+            <button type="button" class="btn" id="btnExportRules">Export JSON</button>
+            <button type="button" class="btn" id="btnImportRules">Import JSON</button>
+            <input type="file" id="importRulesInput" accept=".json" class="hidden" />
+          </div>
+        </div>
+        <p class="muted" style="font-size:12px; margin-top:0;">One keyword or <code>/regex/flags</code> per line (case-insensitive). Rules run top-to-bottom so <strong>Offboard</strong> is matched before <strong>Not Ready</strong>, and <strong>Not Ready</strong> before <strong>Ready</strong>.</p>
+        <div class="field">
+          <label for="parserModeSelect">Parser Mode</label>
+          <select id="parserModeSelect">
+            <option value="auto">Auto (IWS 8.5 Native + Custom Rules)</option>
+            <option value="custom">Custom Rules Only</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="rule_preFilter">Line Pre-Filter <small>optional — line must contain one</small></label>
+          <textarea id="rule_preFilter" rows="2" placeholder="e.g. EventAgent (leave empty to scan all lines)"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_ignore">Ignore Lines <small>skipped before classification</small></label>
+          <textarea id="rule_ignore" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_offboard">1. Not Ready — Offboard</label>
+          <textarea id="rule_offboard" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_break_long">2. Lunch / Long Break (30m)</label>
+          <textarea id="rule_break_long" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_break_short">3. Short Break (15m) / Generic Break</label>
+          <textarea id="rule_break_short" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_not_ready">4. Not Ready (General)</label>
+          <textarea id="rule_not_ready" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_logout">5. Logout</label>
+          <textarea id="rule_logout" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_login">6. Login</label>
+          <textarea id="rule_login" rows="2"></textarea>
+        </div>
+        <div class="field">
+          <label for="rule_ready">7. Ready</label>
+          <textarea id="rule_ready" rows="3"></textarea>
+        </div>
+
+        <div class="form-row">
+          <button type="button" class="btn btn-primary" id="btnSaveRules">Save &amp; Re-parse</button>
+          <button type="button" class="btn" id="btnResetRules">Reset Default Rules</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Limits & Watcher Settings -->
+  <section class="tab-panel" id="tab-settings">
+    <div class="two-col">
+      <div>
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Break Slots (Default: 2 × 15m + 1 × 30m)</h2>
+            <button type="button" class="btn" id="btnAddSlot">+ Add Slot</button>
+          </div>
+          <div id="slotEditorList"></div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkAutoClassifyLong" />
+            Auto-assign generic breaks &ge; <input type="number" id="inpLongThreshold" min="5" max="120" style="width:58px; padding:3px 6px; border:1px solid var(--border); border-radius:5px; background:var(--surface-alt);" /> min to the Lunch slot
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkCountLogoutBreak" />
+            Count Logout &rarr; Login gaps between
+            <input type="number" id="inpLogoutMin" min="1" max="60" style="width:52px; padding:3px 6px; border:1px solid var(--border); border-radius:5px; background:var(--surface-alt);" />
+            and
+            <input type="number" id="inpLogoutMax" min="10" max="240" style="width:58px; padding:3px 6px; border:1px solid var(--border); border-radius:5px; background:var(--surface-alt);" />
+            min as Breaks
+          </label>
+          <div class="field" style="margin-top:8px; margin-bottom:0;">
+            <label for="inpShiftGapHours">New shift gap (hours)</label>
+            <input type="number" id="inpShiftGapHours" min="1" max="24" style="max-width:110px;" />
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Daily Limits &amp; Warnings</h2>
+            <button type="button" class="btn btn-primary" id="btnSaveSettings">Save Limits</button>
+          </div>
+          <div class="limits-grid">
+            <div class="field">
+              <label for="lim_breakWarnRemain">Active Break Warning (min left)</label>
+              <input type="number" id="lim_breakWarnRemain" min="0" max="30" />
+            </div>
+            <div class="field">
+              <label for="lim_totalBreakWarnPct">Total Break Warning (%)</label>
+              <input type="number" id="lim_totalBreakWarnPct" min="10" max="100" />
+            </div>
+            <div class="field">
+              <label for="lim_nrWarnMin">Not Ready Warning (min)</label>
+              <input type="number" id="lim_nrWarnMin" min="1" max="300" />
+            </div>
+            <div class="field">
+              <label for="lim_nrLimitMin">Not Ready Daily Limit (min)</label>
+              <input type="number" id="lim_nrLimitMin" min="1" max="480" />
+            </div>
+            <div class="field">
+              <label for="lim_obWarnMin">Offboard Warning (min)</label>
+              <input type="number" id="lim_obWarnMin" min="1" max="300" />
+            </div>
+            <div class="field">
+              <label for="lim_obLimitMin">Offboard Daily Limit (min)</label>
+              <input type="number" id="lim_obLimitMin" min="1" max="480" />
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <button type="button" class="btn" id="btnTestSound">Test Warning Sound</button>
+            <button type="button" class="btn" id="btnEnableNotif">Enable Desktop Notifications</button>
+            <button type="button" class="btn" id="btnResetSettings">Reset Defaults</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Work Laptop Compatibility Diagnostics</h2>
+          </div>
+          <div class="diag-grid" id="diagGrid"></div>
+          <p class="muted" style="font-size:12px; margin:10px 0 0;">
+            Host this repo on <strong>GitHub Pages (HTTPS)</strong> to unlock zero-script <strong>Watch IWS Folder (Auto)</strong> in Edge/Chrome on your work laptop. On <code>file://</code>, use <strong>Load Folder</strong> or drag-and-drop. Run <code>start-live-tracker.bat</code> to test PowerShell auto-streaming over <code>http://localhost:48721/</code>.
+          </p>
+        </div>
+
+        <div class="section-card" id="watcherCard">
+          <div class="section-head">
+            <h2>Local Live Watcher (PowerShell)</h2>
+            <span class="metric-badge" id="watcherStatusBadge">Not Connected</span>
+          </div>
+          <div id="watcherOfflineMsg" class="muted" style="font-size:12.5px;">
+            Open this app via <code>start-live-tracker.bat</code> (<code>http://localhost:48721/</code>) to enable background auto-streaming of active IWS log files without locking them.
+          </div>
+          <div id="watcherControls" class="hidden">
+            <div class="field">
+              <label for="watchModeSelect">Watch Mode</label>
+              <select id="watchModeSelect">
+                <option value="file">Single File</option>
+                <option value="folder">Folder (auto-pick newest .log / .txt)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="watchPathInput">File or Folder Path</label>
+              <input type="text" id="watchPathInput" placeholder="C:\Users\...\InteractionWorkspace\logs" />
+            </div>
+            <div class="form-row" style="margin-bottom:10px;">
+              <button type="button" class="btn btn-primary" id="btnSaveWatcher">Apply Watcher Path</button>
+              <button type="button" class="btn" id="btnListLogs">List Logs in Folder</button>
+            </div>
+            <div class="field">
+              <label>Detected Folders</label>
+              <div id="detectedFoldersList" class="form-row"></div>
+            </div>
+            <div id="listedLogsWrap" class="hidden">
+              <div class="muted" style="font-size:11.5px; margin-top:6px;">Click a file to watch it directly:</div>
+              <div class="file-chip-list" id="listedLogsList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Quick Add Rule Modal -->
+<div class="modal-backdrop" id="ruleModal">
+  <div class="modal-box">
+    <h3>Add Line Snippet to Rule</h3>
+    <p>Edit the keyword or <code>/regex/i</code> snippet, then pick the state category it should match.</p>
+    <div class="field">
+      <label for="modalSnippetInput">Pattern</label>
+      <input type="text" id="modalSnippetInput" class="mono" />
+    </div>
+    <div class="field">
+      <label for="modalCategorySelect">Category</label>
+      <select id="modalCategorySelect">
+        <option value="offboard">1. Not Ready — Offboard</option>
+        <option value="break_long">2. Lunch / Long Break (30m)</option>
+        <option value="break_short">3. Short Break (15m)</option>
+        <option value="not_ready">4. Not Ready (General)</option>
+        <option value="logout">5. Logout</option>
+        <option value="login">6. Login</option>
+        <option value="ready">7. Ready</option>
+        <option value="ignore">Ignore Line</option>
+      </select>
+    </div>
+    <div class="form-row" style="justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="btn" id="btnModalCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="btnModalSave">Add Rule &amp; Re-parse</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEYS = {
+    rules: "iwsTracker.rules.v1",
+    settings: "iwsTracker.settings.v1",
+    theme: "iwsTracker.theme.v1",
+    muted: "iwsTracker.muted.v1"
+  };
+
+  const DEFAULT_RULES = {
+    preFilter: [],
+    ignore: ["readycheck", "heartbeat"],
+    offboard: ["offboard", "off-board", "off board", "not ready offboard", "nr offboard"],
+    break_long: ["lunch", "30 min", "30min", "long break", "meal"],
+    break_short: ["short break", "15 min", "15min", "break 1", "break 2", "tea break", "coffee", "rest break", "break"],
+    not_ready: ["agentnotready", "notready", "not ready", "aux", "unavailable", "acw", "after call", "wrap"],
+    logout: ["agentlogout", "logged out", "eventagentlogout", "logout", "log off", "logoff"],
+    login: ["agentlogin", "logged in", "eventagentlogin", "login succeeded", "login"],
+    ready: [
+      "eventagentready",
+      "agentready",
+      "state: ready",
+      "status: ready",
+      "changed to ready",
+      "=ready",
+      "\"ready\"",
+      "/\\bagent\\b.*\\bready\\b/i",
+      "/[\\s\\]\\-:]ready\\s*$/i"
+    ]
+  };
+
+  const DEFAULT_SETTINGS = {
+    breakSlots: [
+      { label: "Break 1", minutes: 15, type: "short" },
+      { label: "Break 2", minutes: 15, type: "short" },
+      { label: "Lunch", minutes: 30, type: "long" }
+    ],
+    autoClassifyLongBreak: true,
+    longBreakThresholdMin: 18,
+    countLogoutAsBreak: true,
+    logoutBreakMinMin: 3,
+    logoutBreakMaxMin: 90,
+    shiftGapHours: 4,
+    parserMode: "auto",
+    activeBreakWarnRemainMin: 2,
+    totalBreakWarnPct: 80,
+    notReadyWarnMin: 10,
+    notReadyLimitMin: 15,
+    offboardWarnMin: 20,
+    offboardLimitMin: 30
+  };
+
+  const STATE_META = {
+    login: { label: "Logged In", short: "Login", cls: "login" },
+    ready: { label: "Ready", short: "Ready", cls: "ready" },
+    break_short: { label: "Short Break", short: "Break", cls: "break_short" },
+    break_long: { label: "Lunch Break", short: "Lunch", cls: "break_long" },
+    not_ready: { label: "Not Ready", short: "Not Ready", cls: "not_ready" },
+    offboard: { label: "Not Ready — Offboard", short: "Offboard", cls: "offboard" },
+    logout: { label: "Logged Out", short: "Logout", cls: "logout" },
+    unlogged: { label: "Earlier Segment", short: "Earlier", cls: "unlogged" }
+  };
+
+  const RULE_PRIORITY = ["offboard", "break_long", "break_short", "not_ready", "logout", "login", "ready"];
+  const EVENT_TIE_PRIORITY = { login: 1, not_ready: 2, offboard: 2, break_short: 2, break_long: 2, ready: 3, logout: 4 };
+
+  // App state
+  const state = {
+    rules: loadJson(STORAGE_KEYS.rules, DEFAULT_RULES),
+    settings: loadJson(STORAGE_KEYS.settings, DEFAULT_SETTINGS),
+    theme: localStorage.getItem(STORAGE_KEYS.theme) || "light",
+    muted: localStorage.getItem(STORAGE_KEYS.muted) === "1",
+    rawLog: "",
+    loadedFiles: [], // [{ name, content, lastModified, size }]
+    fileParseCache: new Map(), // key -> extracted { events, headerStart, previewLines, totalLines, isIws85 }
+    sourceName: "",
+    sourceKind: "none", // none | file | folder | handle | watcher | paste | demo
+    isDemo: false,
+    demoScenario: "normal",
+    parsedLines: [],
+    totalRawLines: 0,
+    skippedSipCount: 0,
+    shifts: [], // [{ key, label, startMs, endMs, headerShiftStart, events }]
+    selectedShiftKey: "",
+    selectedDate: "",
+    forceLive: false,
+    lastMetrics: null,
+    // Watcher state
+    watcherConnected: false,
+    watcherTimer: null,
+    watcherLastSig: "",
+    // Directory/File handle watch
+    dirHandle: null,
+    fileHandle: null,
+    handleTimer: null,
+    handleLastModified: 0,
+    handleDirSig: "",
+    // Warnings deduplication
+    firedWarningKeys: new Set(),
+    audioCtx: null,
+    toastTimer: null
+  };
+
+  // DOM helpers
+  const $ = (id) => document.getElementById(id);
+
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return deepClone(fallback);
+      const parsed = JSON.parse(raw);
+      return Object.assign(deepClone(fallback), parsed);
+    } catch {
+      return deepClone(fallback);
+    }
+  }
+
+  function saveJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function pad2(n) {
+    return String(Math.floor(n)).padStart(2, "0");
+  }
+
+  function todayIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function formatDuration(ms, forceHours) {
+    const neg = ms < 0;
+    const totalSec = Math.floor(Math.abs(ms) / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const sign = neg ? "-" : "";
+    if (forceHours || h > 0) {
+      return `${sign}${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+    }
+    return `${sign}${pad2(m)}:${pad2(s)}`;
+  }
+
+  function formatClock(dateObj) {
+    const h24 = dateObj.getHours();
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${pad2(dateObj.getMinutes())}:${pad2(dateObj.getSeconds())} ${ampm}`;
+  }
+
+  function formatClockShort(dateObj) {
+    const h24 = dateObj.getHours();
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${pad2(dateObj.getMinutes())} ${ampm}`;
+  }
+
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  // Rule compilation
+  function compilePattern(rawPattern) {
+    const p = String(rawPattern || "").trim();
+    if (!p) return null;
+    const regexMatch = p.match(/^\/(.+)\/([a-z]*)$/i);
+    if (regexMatch) {
+      try {
+        const flags = regexMatch[2].includes("i") ? regexMatch[2] : regexMatch[2] + "i";
+        const rx = new RegExp(regexMatch[1], flags);
+        return { raw: p, test: (line) => rx.test(line) };
+      } catch {
+        // Fallback to plain substring if invalid regex
+      }
+    }
+    const lower = p.toLowerCase();
+    return { raw: p, test: (line) => line.toLowerCase().includes(lower) };
+  }
+
+  function compileRuleSet(rules) {
+    const out = {};
+    for (const key of Object.keys(DEFAULT_RULES)) {
+      const list = Array.isArray(rules[key]) ? rules[key] : [];
+      out[key] = list.map(compilePattern).filter(Boolean);
+    }
+    return out;
+  }
+
+  // Timestamp extraction
+  function inferBaseDateFromFilename(name) {
+    if (!name) return todayIso();
+    const m = name.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
+    if (m) {
+      const mo = Number(m[2]);
+      const day = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && day >= 1 && day <= 31) {
+        return `${m[1]}-${m[2]}-${m[3]}`;
+      }
+    }
+    return todayIso();
+  }
+
+  function formatDateTimeShort(dateObj) {
+    return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())} ${formatClockShort(dateObj)}`;
+  }
+
+  function isSipEndpointLog(name) {
+    return /^IWSIPEndpoint_/i.test(String(name || ""));
+  }
+
+  function isIwsAgentLogName(name) {
+    return /^log\..*\.log(\.\d+)?$/i.test(String(name || ""));
+  }
+
+  function isGenericLogName(name) {
+    return /\.(log|txt|out)(\.\d+)?$/i.test(String(name || ""));
+  }
+
+  function parseTimestamp(line, fallbackDateStr) {
+    // 1. 4-digit year ISO: 2026-12-30T08:00:01.123 or 2026-12-30 08:00:01,123
+    let m = line.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})[T\s]+(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?/);
+    if (m) {
+      const yr = Number(m[1]), mo = Number(m[2]), dy = Number(m[3]);
+      const hh = Number(m[4]), mm = Number(m[5]), ss = Number(m[6]);
+      const ms = m[7] ? Number(m[7].padEnd(3, "0")) : 0;
+      const dt = new Date(yr, mo - 1, dy, hh, mm, ss, ms);
+      if (!isNaN(dt.getTime())) {
+        return { dateKey: `${yr}-${pad2(mo)}-${pad2(dy)}`, time: dt };
+      }
+    }
+
+    // 2. 2-digit year Genesys IWS 8.5: 26-12-29 00:44:16.675
+    m = line.match(/(?:^|[\s:])(\d{2})-(\d{2})-(\d{2})[T\s]+(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?/);
+    if (m) {
+      const yr = 2000 + Number(m[1]), mo = Number(m[2]), dy = Number(m[3]);
+      const hh = Number(m[4]), mm = Number(m[5]), ss = Number(m[6]);
+      const ms = m[7] ? Number(m[7].padEnd(3, "0")) : 0;
+      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && hh < 24 && mm < 60 && ss < 60) {
+        const dt = new Date(yr, mo - 1, dy, hh, mm, ss, ms);
+        if (!isNaN(dt.getTime())) {
+          return { dateKey: `${yr}-${pad2(mo)}-${pad2(dy)}`, time: dt };
+        }
+      }
+    }
+
+    // 3. US/EU slash date: 12/30/2026 08:00:01 or 30/12/2026 08:00:01
+    m = line.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})[T\s]+(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?/);
+    if (m) {
+      let a = Number(m[1]), b = Number(m[2]), yr = Number(m[3]);
+      let mo = a, dy = b;
+      if (a > 12 && b <= 12) { dy = a; mo = b; }
+      const hh = Number(m[4]), mm = Number(m[5]), ss = Number(m[6]);
+      const ms = m[7] ? Number(m[7].padEnd(3, "0")) : 0;
+      const dt = new Date(yr, mo - 1, dy, hh, mm, ss, ms);
+      if (!isNaN(dt.getTime())) {
+        return { dateKey: `${yr}-${pad2(mo)}-${pad2(dy)}`, time: dt };
+      }
+    }
+
+    // 4. Time-only: 08:00:01.123
+    m = line.match(/(?:^|[\s\[])(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,3}))?(?=$|[\s\]])/);
+    if (m && fallbackDateStr) {
+      const parts = fallbackDateStr.split("-").map(Number);
+      const hh = Number(m[1]), mm = Number(m[2]), ss = Number(m[3]);
+      const ms = m[4] ? Number(m[4].padEnd(3, "0")) : 0;
+      if (hh < 24 && mm < 60 && ss < 60) {
+        const dt = new Date(parts[0], parts[1] - 1, parts[2], hh, mm, ss, ms);
+        return { dateKey: fallbackDateStr, time: dt };
+      }
+    }
+    return null;
+  }
+
+  function classifyActionCode(actionCode, compiled) {
+    const code = String(actionCode || "").trim();
+    if (!code) {
+      return { category: "not_ready", matchedRule: "Action Code: (empty)" };
+    }
+    for (const cat of ["offboard", "break_long", "break_short", "not_ready"]) {
+      for (const p of compiled[cat]) {
+        if (p.test(code)) {
+          return { category: cat, matchedRule: `Action Code:${code} (${p.raw})` };
+        }
+      }
+    }
+    return { category: "not_ready", matchedRule: `Action Code:${code}` };
+  }
+
+  function extractEventsFromFileText(fileName, text, compiled, parserMode) {
+    const rawStr = String(text || "");
+    const normalized = rawStr.indexOf("\r") >= 0 ? rawStr.replace(/\r\n/g, "\n").replace(/\r/g, "\n") : rawStr;
+    const lines = normalized.split("\n");
+    const fallbackDate = inferBaseDateFromFilename(fileName);
+
+    let headerStart = null;
+    let isIws85 = false;
+    const headLimit = Math.min(20, lines.length);
+    for (let i = 0; i < headLimit; i++) {
+      const l = lines[i];
+      if (l.includes("Application version:") || l.includes("InteractionWorkspace")) {
+        isIws85 = true;
+      }
+      if (!headerStart) {
+        const hm = l.match(/Local start time:\s*(.+?)(?:,|$)/i);
+        if (hm) {
+          const ts = parseTimestamp(hm[1].trim(), fallbackDate);
+          if (ts) headerStart = ts.time;
+        }
+      }
+    }
+
+    if (!isIws85 && rawStr.includes("ice.Voice.MediaVoice")) {
+      isIws85 = true;
+    }
+
+    const useIwsFastPath = isIws85 && parserMode !== "custom";
+    const events = [];
+    const previewLines = [];
+    let currentFallbackDate = fallbackDate;
+
+    if (useIwsFastPath) {
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (!l) continue;
+        // Fast string filter skips 99.95% of 230k lines in milliseconds
+        if (l.includes("ice.Voice.MediaVoice - [AgentEvent")) {
+          const isLogin = l.includes("[AgentEvent End] Event EventAgentLogin Published");
+          const isReady = l.includes("[AgentEvent End] Event EventAgentReady Published");
+          const isLogout = l.includes("[AgentEvent End] Event EventAgentLogout Published");
+          const acIdx = l.indexOf("State NotReady (Action Code:");
+
+          if (!isLogin && !isReady && !isLogout && acIdx < 0) continue;
+
+          const ts = parseTimestamp(l, currentFallbackDate);
+          if (!ts) continue;
+          currentFallbackDate = ts.dateKey;
+
+          let cat = "";
+          let matchedRule = "";
+          if (isLogin) {
+            cat = "login";
+            matchedRule = "IWS 8.5 EventAgentLogin";
+          } else if (isReady) {
+            cat = "ready";
+            matchedRule = "IWS 8.5 EventAgentReady";
+          } else if (isLogout) {
+            cat = "logout";
+            matchedRule = "IWS 8.5 EventAgentLogout";
+          } else {
+            const after = l.slice(acIdx + "State NotReady (Action Code:".length);
+            const closeIdx = after.indexOf(")");
+            const actionCode = closeIdx >= 0 ? after.slice(0, closeIdx) : "";
+            const res = classifyActionCode(actionCode, compiled);
+            cat = res.category;
+            matchedRule = res.matchedRule;
+          }
+
+          const ev = {
+            fileName,
+            lineNo: i + 1,
+            raw: l,
+            ts: ts.time,
+            dateKey: ts.dateKey,
+            category: cat,
+            ignored: false,
+            matchedRule
+          };
+          events.push(ev);
+          previewLines.push(ev);
+        } else if (previewLines.length < 40 && i < 12) {
+          previewLines.push({
+            fileName,
+            lineNo: i + 1,
+            raw: l,
+            ts: null,
+            dateKey: "",
+            category: null,
+            ignored: true,
+            matchedRule: "header"
+          });
+        }
+      }
+      return { events, headerStart, previewLines, totalLines: lines.length, isIws85: true };
+    }
+
+    // Generic / Custom rules mode
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      if (!raw.trim()) continue;
+      const ts = parseTimestamp(raw, currentFallbackDate);
+      if (ts) currentFallbackDate = ts.dateKey;
+
+      const cls = classifyLine(raw, compiled);
+      const entry = {
+        fileName,
+        lineNo: i + 1,
+        raw,
+        ts: ts ? ts.time : null,
+        dateKey: ts ? ts.dateKey : "",
+        category: cls.category,
+        ignored: cls.ignored,
+        matchedRule: cls.matchedRule || cls.reason || ""
+      };
+
+      if (entry.category && entry.ts) {
+        events.push(entry);
+      }
+      if (entry.category || previewLines.length < 500) {
+        previewLines.push(entry);
+      }
+    }
+
+    return { events, headerStart, previewLines, totalLines: lines.length, isIws85: false };
+  }
+
+  function processFileBatch(files, keepSelectedShift, options) {
+    const opts = options || {};
+    const compiled = compileRuleSet(state.rules);
+    const parserMode = state.settings.parserMode || "auto";
+    const rulesSig = JSON.stringify(state.rules) + "|" + parserMode;
+
+    const allEvents = [];
+    const headerStarts = [];
+    const previewLines = [];
+    let totalLines = 0;
+    let iwsDetected = false;
+
+    for (const f of files) {
+      const cacheKey = `${f.name}|${f.lastModified || 0}|${f.size || f.content.length}|${rulesSig}`;
+      let extracted = state.fileParseCache.get(cacheKey);
+      if (!extracted) {
+        extracted = extractEventsFromFileText(f.name, f.content, compiled, parserMode);
+        if (state.fileParseCache.size > 120) state.fileParseCache.clear();
+        state.fileParseCache.set(cacheKey, extracted);
+      }
+      totalLines += extracted.totalLines;
+      if (extracted.isIws85) iwsDetected = true;
+      if (extracted.headerStart) headerStarts.push(extracted.headerStart);
+      for (const ev of extracted.events) allEvents.push(ev);
+      for (const pl of extracted.previewLines) {
+        if (pl.category || previewLines.length < 500) {
+          previewLines.push(pl);
+        }
+      }
+    }
+
+    // Chronological merge + tie-break
+    allEvents.sort((a, b) => {
+      const dt = a.ts.getTime() - b.ts.getTime();
+      if (dt !== 0) return dt;
+      return (EVENT_TIE_PRIORITY[a.category] || 9) - (EVENT_TIE_PRIORITY[b.category] || 9);
+    });
+
+    // Deduplicate identical category events within 2s (handles rolled-file overlaps and double logs)
+    const merged = [];
+    for (const ev of allEvents) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.category === ev.category && Math.abs(ev.ts.getTime() - prev.ts.getTime()) <= 2000) {
+        continue;
+      }
+      merged.push(ev);
+    }
+
+    // Group into shifts using shiftGapHours (keeps overnight shifts together!)
+    const shiftGapMs = Math.max(1, Number(state.settings.shiftGapHours) || 4) * 3600000;
+    const shifts = [];
+    let curShift = null;
+    for (const ev of merged) {
+      if (!curShift || (ev.ts.getTime() - curShift.lastTsMs) > shiftGapMs) {
+        curShift = {
+          events: [ev],
+          startMs: ev.ts.getTime(),
+          lastTsMs: ev.ts.getTime(),
+          headerShiftStart: null
+        };
+        shifts.push(curShift);
+      } else {
+        curShift.events.push(ev);
+        curShift.lastTsMs = ev.ts.getTime();
+      }
+    }
+
+    // Attach header Local start time if earlier than the shift's first event within shiftGapMs
+    const sortedHeaders = headerStarts.sort((a, b) => a.getTime() - b.getTime());
+    for (const sh of shifts) {
+      const matchingHeader = sortedHeaders.find((h) => {
+        const diff = sh.startMs - h.getTime();
+        return diff > 60000 && diff <= shiftGapMs * 2;
+      });
+      if (matchingHeader) {
+        sh.headerShiftStart = matchingHeader;
+      }
+      const sDate = new Date(sh.headerShiftStart ? sh.headerShiftStart.getTime() : sh.startMs);
+      const eDate = new Date(sh.lastTsMs);
+      sh.key = `${sDate.getFullYear()}-${pad2(sDate.getMonth() + 1)}-${pad2(sDate.getDate())}T${pad2(sDate.getHours())}${pad2(sDate.getMinutes())}`;
+      const sameDay = sDate.toDateString() === eDate.toDateString();
+      sh.label = sameDay
+        ? `${formatDateTimeShort(sDate)} → ${formatClockShort(eDate)}`
+        : `${formatDateTimeShort(sDate)} → ${formatDateTimeShort(eDate)}`;
+    }
+
+    state.loadedFiles = files;
+    state.parsedLines = previewLines;
+    state.totalRawLines = totalLines;
+    state.shifts = shifts;
+    if (typeof opts.skippedSipCount === "number") state.skippedSipCount = opts.skippedSipCount;
+
+    if (keepSelectedShift && state.selectedShiftKey && shifts.some((s) => s.key === state.selectedShiftKey)) {
+      // Keep current shift selected
+    } else {
+      state.selectedShiftKey = shifts.length > 0 ? shifts[shifts.length - 1].key : "";
+    }
+
+    const activeShift = shifts.find((s) => s.key === state.selectedShiftKey);
+    state.selectedDate = activeShift ? activeShift.key.slice(0, 10) : "";
+
+    updateDateSelector();
+    renderInspector(iwsDetected);
+    tickAndRender();
+  }
+
+  function parseLogText(text, sourceName, keepSelectedDate) {
+    processFileBatch(
+      [{ name: sourceName || "log.txt", content: String(text || ""), lastModified: Date.now(), size: String(text || "").length }],
+      keepSelectedDate,
+      { skippedSipCount: 0 }
+    );
+  }
+
+  function classifyLine(line, compiled) {
+    if (!line.trim()) return { category: null, ignored: true, reason: "empty" };
+
+    if (compiled.preFilter.length > 0) {
+      const ok = compiled.preFilter.some((p) => p.test(line));
+      if (!ok) return { category: null, ignored: true, reason: "pre-filter" };
+    }
+
+    for (const p of compiled.ignore) {
+      if (p.test(line)) return { category: null, ignored: true, reason: `ignore: ${p.raw}` };
+    }
+
+    for (const cat of RULE_PRIORITY) {
+      for (const p of compiled[cat]) {
+        if (p.test(line)) {
+          return { category: cat, ignored: false, matchedRule: p.raw };
+        }
+      }
+    }
+
+    return { category: null, ignored: false, matchedRule: "" };
+  }
+
+  // Compute intervals, break slot allocation, totals, and warnings
+  function computeMetrics() {
+    const shift = state.shifts.find((s) => s.key === state.selectedShiftKey) || state.shifts[state.shifts.length - 1];
+    if (!shift || shift.events.length === 0) return null;
+
+    const events = shift.events;
+    const now = new Date();
+    const lastEv = events[events.length - 1];
+    const countLogoutBreak = Boolean(state.settings.countLogoutAsBreak);
+    const logoutMinMs = Math.max(0, Number(state.settings.logoutBreakMinMin) || 3) * 60000;
+    const logoutMaxMs = Math.max(logoutMinMs + 60000, (Number(state.settings.logoutBreakMaxMin) || 90) * 60000);
+    const thresholdMs = (Number(state.settings.longBreakThresholdMin) || 18) * 60000;
+    const autoLong = Boolean(state.settings.autoClassifyLongBreak);
+    const ageOfLastMs = now.getTime() - lastEv.ts.getTime();
+    const shiftIsRecent = ageOfLastMs >= -60000 && ageOfLastMs < Math.max(1, Number(state.settings.shiftGapHours) || 4) * 3600000;
+    const isToday = lastEv.dateKey === todayIso() || (shift.headerShiftStart && shift.events[0].dateKey === todayIso()) || shiftIsRecent;
+
+    const isOngoingLogoutBreak = countLogoutBreak && lastEv.category === "logout" && ageOfLastMs >= 0 && ageOfLastMs <= logoutMaxMs;
+    const isLoggedOut = lastEv.category === "logout" && !isOngoingLogoutBreak;
+    const isLive = !isLoggedOut && (isToday || state.forceLive);
+    const endAnchor = isLive ? now : lastEv.ts;
+
+    const intervals = [];
+    // Add subtle neutral segment if file header reveals an earlier rotated start time
+    if (shift.headerShiftStart && shift.headerShiftStart.getTime() < events[0].ts.getTime() - 60000) {
+      intervals.push({
+        start: shift.headerShiftStart,
+        end: events[0].ts,
+        durationMs: events[0].ts.getTime() - shift.headerShiftStart.getTime(),
+        category: "unlogged",
+        matchedRule: "Rotated earlier segment (from header)",
+        raw: `Local start time: ${formatDateTimeShort(shift.headerShiftStart)}`,
+        lineNo: 0,
+        ongoing: false
+      });
+    }
+
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      const next = events[i + 1];
+      let endTime;
+      let ongoing = false;
+      if (next) {
+        endTime = next.ts;
+      } else if (ev.category === "logout" && !isOngoingLogoutBreak) {
+        endTime = ev.ts;
+      } else {
+        endTime = endAnchor > ev.ts ? endAnchor : ev.ts;
+        ongoing = isLive;
+      }
+      const durationMs = Math.max(0, endTime - ev.ts);
+      let category = ev.category;
+      let matchedRule = ev.matchedRule;
+
+      // Reclassify Logout -> Login gap within shift as a Break (or active ongoing logout break)
+      if (ev.category === "logout" && countLogoutBreak) {
+        if (next && durationMs >= logoutMinMs && durationMs <= logoutMaxMs) {
+          category = (autoLong && durationMs >= thresholdMs) ? "break_long" : "break_short";
+          matchedRule = `Logout → Login break (${formatDuration(durationMs)})`;
+        } else if (!next && ongoing && durationMs <= logoutMaxMs) {
+          category = (autoLong && durationMs >= thresholdMs) ? "break_long" : "break_short";
+          matchedRule = "Active logout (break in progress)";
+        }
+      }
+
+      intervals.push({
+        start: ev.ts,
+        end: endTime,
+        durationMs,
+        category,
+        matchedRule,
+        raw: ev.raw,
+        lineNo: ev.lineNo,
+        ongoing
+      });
+    }
+
+    // Shift start/end
+    const loginEv = events.find((e) => e.category === "login") || events[0];
+    const shiftStart = shift.headerShiftStart || loginEv.ts;
+    const shiftEnd = isLive ? Math.max(now.getTime(), lastEv.ts.getTime()) : lastEv.ts.getTime();
+    const shiftDurationMs = Math.max(0, shiftEnd - shiftStart.getTime());
+
+    // Totals
+    let readyMs = 0;
+    let notReadyMs = 0;
+    let offboardMs = 0;
+    let totalBreakMs = 0;
+
+    const breakIntervals = [];
+    for (const iv of intervals) {
+      if (iv.category === "ready") readyMs += iv.durationMs;
+      else if (iv.category === "not_ready") notReadyMs += iv.durationMs;
+      else if (iv.category === "offboard") offboardMs += iv.durationMs;
+      else if (iv.category === "break_short" || iv.category === "break_long") {
+        totalBreakMs += iv.durationMs;
+        breakIntervals.push(iv);
+      }
+    }
+
+    // Allocate break slots
+    const slotDefs = Array.isArray(state.settings.breakSlots) && state.settings.breakSlots.length > 0
+      ? state.settings.breakSlots
+      : DEFAULT_SETTINGS.breakSlots;
+
+    const slots = slotDefs.map((s, idx) => ({
+      idx,
+      label: s.label || `Break ${idx + 1}`,
+      type: s.type === "long" ? "long" : "short",
+      allowanceMs: Math.max(1, Number(s.minutes) || 15) * 60000,
+      usedMs: 0,
+      inProgress: false,
+      intervals: []
+    }));
+
+    const extraBreakIntervals = [];
+
+    for (const iv of breakIntervals) {
+      let target = null;
+      const isLongType = iv.category === "break_long" || (autoLong && iv.durationMs >= thresholdMs);
+
+      if (isLongType) {
+        target = slots.find((s) => s.type === "long" && s.intervals.length === 0)
+          || slots.find((s) => s.intervals.length === 0);
+      } else {
+        target = slots.find((s) => s.type === "short" && s.intervals.length === 0)
+          || slots.find((s) => s.intervals.length === 0);
+      }
+
+      if (target) {
+        target.usedMs += iv.durationMs;
+        target.inProgress = target.inProgress || iv.ongoing;
+        target.intervals.push(iv);
+      } else {
+        extraBreakIntervals.push(iv);
+      }
+    }
+
+    const totalAllowanceMs = slots.reduce((sum, s) => sum + s.allowanceMs, 0);
+    const totalBreakLeftMs = totalAllowanceMs - totalBreakMs;
+    const unusedSlotsCount = slots.filter((s) => s.intervals.length === 0).length;
+
+    // Warnings evaluation
+    const warnings = [];
+    const warnRemainMs = (Number(state.settings.activeBreakWarnRemainMin) || 2) * 60000;
+    const totalWarnMs = totalAllowanceMs * ((Number(state.settings.totalBreakWarnPct) || 80) / 100);
+    const nrWarnMs = (Number(state.settings.notReadyWarnMin) || 10) * 60000;
+    const nrLimitMs = (Number(state.settings.notReadyLimitMin) || 15) * 60000;
+    const obWarnMs = (Number(state.settings.offboardWarnMin) || 20) * 60000;
+    const obLimitMs = (Number(state.settings.offboardLimitMin) || 30) * 60000;
+
+    let breakCardState = "ok";
+    let nrCardState = "ok";
+    let obCardState = "ok";
+
+    // Slot-level warnings
+    for (const s of slots) {
+      if (s.usedMs > s.allowanceMs) {
+        const over = s.usedMs - s.allowanceMs;
+        breakCardState = "exceeded";
+        warnings.push({
+          key: `slot-over-${s.idx}`,
+          level: "exceeded",
+          title: `${s.label} exceeded by ${formatDuration(over)}`,
+          detail: `${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}`
+        });
+      } else if (s.inProgress && (s.allowanceMs - s.usedMs) <= warnRemainMs && warnRemainMs > 0) {
+        if (breakCardState !== "exceeded") breakCardState = "warning";
+        warnings.push({
+          key: `slot-warn-${s.idx}`,
+          level: "warning",
+          title: `${s.label} ending soon (${formatDuration(s.allowanceMs - s.usedMs)} left)`,
+          detail: `${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}`
+        });
+      }
+    }
+
+    if (extraBreakIntervals.length > 0) {
+      const extraMs = extraBreakIntervals.reduce((a, b) => a + b.durationMs, 0);
+      breakCardState = "exceeded";
+      warnings.push({
+        key: "extra-break",
+        level: "exceeded",
+        title: `Extra break taken (${extraBreakIntervals.length} beyond allowance)`,
+        detail: `+${formatDuration(extraMs)}`
+      });
+    }
+
+    if (totalBreakMs > totalAllowanceMs) {
+      breakCardState = "exceeded";
+      warnings.push({
+        key: "total-break-over",
+        level: "exceeded",
+        title: `Daily break limit exceeded by ${formatDuration(totalBreakMs - totalAllowanceMs)}`,
+        detail: `${formatDuration(totalBreakMs)} / ${formatDuration(totalAllowanceMs)}`
+      });
+    } else if (totalBreakMs >= totalWarnMs) {
+      if (breakCardState !== "exceeded") breakCardState = "warning";
+      warnings.push({
+        key: "total-break-warn",
+        level: "warning",
+        title: `Daily break allowance nearing limit`,
+        detail: `${formatDuration(totalBreakMs)} / ${formatDuration(totalAllowanceMs)}`
+      });
+    }
+
+    // Not Ready warnings
+    if (notReadyMs > nrLimitMs) {
+      nrCardState = "exceeded";
+      warnings.push({
+        key: "nr-over",
+        level: "exceeded",
+        title: `Not Ready daily limit exceeded by ${formatDuration(notReadyMs - nrLimitMs)}`,
+        detail: `${formatDuration(notReadyMs)} / ${formatDuration(nrLimitMs)}`
+      });
+    } else if (notReadyMs >= nrWarnMs) {
+      nrCardState = "warning";
+      warnings.push({
+        key: "nr-warn",
+        level: "warning",
+        title: `Not Ready approaching daily limit`,
+        detail: `${formatDuration(notReadyMs)} / ${formatDuration(nrLimitMs)}`
+      });
+    }
+
+    // Offboard warnings
+    if (offboardMs > obLimitMs) {
+      obCardState = "exceeded";
+      warnings.push({
+        key: "ob-over",
+        level: "exceeded",
+        title: `Not Ready — Offboard daily limit exceeded by ${formatDuration(offboardMs - obLimitMs)}`,
+        detail: `${formatDuration(offboardMs)} / ${formatDuration(obLimitMs)}`
+      });
+    } else if (offboardMs >= obWarnMs) {
+      obCardState = "warning";
+      warnings.push({
+        key: "ob-warn",
+        level: "warning",
+        title: `Not Ready — Offboard approaching daily limit`,
+        detail: `${formatDuration(offboardMs)} / ${formatDuration(obLimitMs)}`
+      });
+    }
+
+    return {
+      isToday,
+      isLive,
+      isLoggedOut,
+      shiftStart,
+      shiftEnd: new Date(shiftEnd),
+      shiftDurationMs,
+      currentInterval: intervals[intervals.length - 1],
+      intervals,
+      readyMs,
+      notReadyMs,
+      offboardMs,
+      totalBreakMs,
+      totalAllowanceMs,
+      totalBreakLeftMs,
+      unusedSlotsCount,
+      slots,
+      extraBreakIntervals,
+      warnings,
+      breakCardState,
+      nrCardState,
+      obCardState,
+      nrLimitMs,
+      obLimitMs
+    };
+  }
+
+  // Rendering
+  function tickAndRender() {
+    const metrics = computeMetrics();
+    state.lastMetrics = metrics;
+
+    const hasData = Boolean(metrics);
+    $("emptyPanel").classList.toggle("hidden", hasData);
+    $("statusStrip").classList.toggle("hidden", !hasData);
+    $("kpiGrid").classList.toggle("hidden", !hasData);
+    $("slotsCard").classList.toggle("hidden", !hasData);
+    $("simBar").classList.toggle("hidden", !state.isDemo);
+
+    updateSourceHeader();
+
+    if (!metrics) {
+      $("warningsStack").innerHTML = "";
+      $("historyBody").innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:20px;">No events parsed yet.</td></tr>';
+      $("timelineBar").innerHTML = "";
+      document.title = "IWS Log Tracker";
+      return;
+    }
+
+    // Current Status Strip
+    const cur = metrics.currentInterval;
+    const curMeta = STATE_META[cur.category] || { label: cur.category, cls: "idle" };
+    const pill = $("currentStatePill");
+    pill.className = `state-pill ${curMeta.cls}`;
+    pill.textContent = curMeta.label;
+    $("currentStateDuration").textContent = formatDuration(cur.durationMs);
+    $("loginTimeText").textContent = formatClock(metrics.shiftStart);
+    $("shiftDurationText").textContent = formatDuration(metrics.shiftDurationMs, true);
+
+    const clockChip = $("clockModeChip");
+    const clockDot = $("clockDot");
+    const clockText = $("clockModeText");
+    const forceWrap = $("forceLiveWrap");
+    if (metrics.isLoggedOut) {
+      clockChip.classList.remove("paused");
+      clockDot.className = "dot";
+      clockText.textContent = "Logged out";
+      forceWrap.classList.add("hidden");
+    } else if (metrics.isLive) {
+      clockChip.classList.remove("paused");
+      clockDot.className = "dot live";
+      clockText.textContent = metrics.isToday ? "Live clock active" : "Live clock forced";
+      forceWrap.classList.toggle("hidden", metrics.isToday);
+    } else {
+      clockChip.classList.add("paused");
+      clockDot.className = "dot warn";
+      clockText.textContent = "Historical log — clock paused";
+      forceWrap.classList.remove("hidden");
+    }
+
+    // KPI Cards
+    $("valLoginTime").textContent = formatClock(metrics.shiftStart);
+    $("subReadyTotal").textContent = `Ready: ${formatDuration(metrics.readyMs, true)}`;
+    $("subShiftSpan").textContent = `Shift: ${formatDuration(metrics.shiftDurationMs, true)}`;
+    const readyPct = metrics.shiftDurationMs > 0 ? Math.min(100, (metrics.readyMs / metrics.shiftDurationMs) * 100) : 0;
+    $("barReadyPct").style.width = `${readyPct.toFixed(1)}%`;
+    $("badgeLogin").textContent = metrics.isLoggedOut ? "Ended" : (metrics.isLive ? "Live" : "Past");
+    $("badgeLogin").className = `metric-badge ${metrics.isLoggedOut ? "" : "ok"}`;
+
+    // Breaks Card
+    const cardBreaks = $("cardBreaks");
+    cardBreaks.className = `metric-card ${metrics.breakCardState === "exceeded" ? "state-exceeded" : metrics.breakCardState === "warning" ? "state-warning" : ""}`;
+    $("valBreaksLeft").textContent = metrics.totalBreakLeftMs >= 0
+      ? formatDuration(metrics.totalBreakLeftMs)
+      : `+${formatDuration(Math.abs(metrics.totalBreakLeftMs))}`;
+    $("subBreaksUsed").textContent = `Used: ${formatDuration(metrics.totalBreakMs)} / ${formatDuration(metrics.totalAllowanceMs)}`;
+    $("subBreaksCount").textContent = `${metrics.unusedSlotsCount} of ${metrics.slots.length} left`;
+    const badgeBreaks = $("badgeBreaks");
+    if (metrics.breakCardState === "exceeded") {
+      badgeBreaks.textContent = "Over Limit";
+      badgeBreaks.className = "metric-badge exceeded";
+    } else if (metrics.breakCardState === "warning") {
+      badgeBreaks.textContent = "Warning";
+      badgeBreaks.className = "metric-badge warn";
+    } else {
+      badgeBreaks.textContent = `${metrics.unusedSlotsCount} left`;
+      badgeBreaks.className = "metric-badge ok";
+    }
+    const barBreaks = $("barBreaks");
+    barBreaks.style.width = `${Math.min(100, (metrics.totalBreakMs / metrics.totalAllowanceMs) * 100).toFixed(1)}%`;
+    barBreaks.className = `progress-fill ${metrics.breakCardState === "exceeded" ? "fill-danger" : "fill-break"}`;
+
+    // Not Ready Card
+    const cardNr = $("cardNotReady");
+    cardNr.className = `metric-card ${metrics.nrCardState === "exceeded" ? "state-exceeded" : metrics.nrCardState === "warning" ? "state-warning" : ""}`;
+    $("valNotReady").textContent = formatDuration(metrics.notReadyMs);
+    $("subNotReadyLimit").textContent = `Limit: ${formatDuration(metrics.nrLimitMs)}`;
+    const nrLeft = metrics.nrLimitMs - metrics.notReadyMs;
+    $("subNotReadyLeft").textContent = nrLeft >= 0 ? `${formatDuration(nrLeft)} left` : `Over +${formatDuration(Math.abs(nrLeft))}`;
+    const badgeNr = $("badgeNotReady");
+    badgeNr.textContent = metrics.nrCardState === "exceeded" ? "Exceeded" : metrics.nrCardState === "warning" ? "Warning" : "OK";
+    badgeNr.className = `metric-badge ${metrics.nrCardState === "exceeded" ? "exceeded" : metrics.nrCardState === "warning" ? "warn" : "ok"}`;
+    const barNr = $("barNotReady");
+    barNr.style.width = `${Math.min(100, (metrics.notReadyMs / metrics.nrLimitMs) * 100).toFixed(1)}%`;
+    barNr.className = `progress-fill ${metrics.nrCardState === "exceeded" ? "fill-danger" : "fill-notready"}`;
+
+    // Offboard Card
+    const cardOb = $("cardOffboard");
+    cardOb.className = `metric-card ${metrics.obCardState === "exceeded" ? "state-exceeded" : metrics.obCardState === "warning" ? "state-warning" : ""}`;
+    $("valOffboard").textContent = formatDuration(metrics.offboardMs);
+    $("subOffboardLimit").textContent = `Limit: ${formatDuration(metrics.obLimitMs)}`;
+    const obLeft = metrics.obLimitMs - metrics.offboardMs;
+    $("subOffboardLeft").textContent = obLeft >= 0 ? `${formatDuration(obLeft)} left` : `Over +${formatDuration(Math.abs(obLeft))}`;
+    const badgeOb = $("badgeOffboard");
+    badgeOb.textContent = metrics.obCardState === "exceeded" ? "Exceeded" : metrics.obCardState === "warning" ? "Warning" : "OK";
+    badgeOb.className = `metric-badge ${metrics.obCardState === "exceeded" ? "exceeded" : metrics.obCardState === "warning" ? "warn" : "ok"}`;
+    const barOb = $("barOffboard");
+    barOb.style.width = `${Math.min(100, (metrics.offboardMs / metrics.obLimitMs) * 100).toFixed(1)}%`;
+    barOb.className = `progress-fill ${metrics.obCardState === "exceeded" ? "fill-danger" : "fill-offboard"}`;
+
+    // Break Slots
+    renderSlots(metrics);
+
+    // Warnings Banner + Sound/Notifications + Title
+    renderWarnings(metrics);
+
+    // Timeline & History
+    renderTimelineAndHistory(metrics);
+  }
+
+  function renderSlots(metrics) {
+    const shortCount = metrics.slots.filter((s) => s.type === "short").length;
+    const longCount = metrics.slots.filter((s) => s.type === "long").length;
+    $("slotsMeta").textContent = `${shortCount} short + ${longCount} long (${Math.round(metrics.totalAllowanceMs / 60000)} min total)`;
+
+    const warnRemainMs = (Number(state.settings.activeBreakWarnRemainMin) || 2) * 60000;
+    const html = metrics.slots.map((s) => {
+      const pct = Math.min(100, (s.usedMs / s.allowanceMs) * 100);
+      let cls = "";
+      let statusLabel = "Available";
+      let fillCls = "fill-break";
+
+      if (s.intervals.length > 0) {
+        if (s.usedMs > s.allowanceMs) {
+          cls = "over";
+          statusLabel = `Over +${formatDuration(s.usedMs - s.allowanceMs)}`;
+          fillCls = "fill-danger";
+        } else if (s.inProgress) {
+          const remain = s.allowanceMs - s.usedMs;
+          cls = remain <= warnRemainMs && warnRemainMs > 0 ? "warn" : "in-progress";
+          statusLabel = `In Progress (${formatDuration(remain)} left)`;
+        } else {
+          cls = "used";
+          statusLabel = "Used";
+          fillCls = "fill-ready";
+        }
+      }
+
+      const timeRange = s.intervals.length > 0
+        ? s.intervals.map((iv) => `${formatClockShort(iv.start)}–${iv.ongoing ? "now" : formatClockShort(iv.end)}`).join(", ")
+        : `${Math.round(s.allowanceMs / 60000)} min allowance`;
+
+      return `
+        <div class="slot-item ${cls}">
+          <div class="slot-top">
+            <span class="slot-name">${escapeHtml(s.label)}</span>
+            <span class="slot-status">${escapeHtml(statusLabel)}</span>
+          </div>
+          <div class="slot-time">
+            <span>${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}</span>
+            <span>${escapeHtml(timeRange)}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill ${fillCls}" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+        </div>
+      `;
+    });
+
+    if (metrics.extraBreakIntervals.length > 0) {
+      const extraMs = metrics.extraBreakIntervals.reduce((a, b) => a + b.durationMs, 0);
+      html.push(`
+        <div class="slot-item over">
+          <div class="slot-top">
+            <span class="slot-name">Extra Break(s)</span>
+            <span class="slot-status">${metrics.extraBreakIntervals.length} over</span>
+          </div>
+          <div class="slot-time">
+            <span>+${formatDuration(extraMs)}</span>
+            <span>Beyond daily slots</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill fill-danger" style="width:100%"></div></div>
+        </div>
+      `);
+    }
+
+    $("slotsRow").innerHTML = html.join("");
+  }
+
+  function renderWarnings(metrics) {
+    const stack = $("warningsStack");
+    if (metrics.warnings.length === 0) {
+      stack.innerHTML = "";
+      const curMeta = STATE_META[metrics.currentInterval.category] || { short: "" };
+      document.title = `[${curMeta.short} ${formatDuration(metrics.currentInterval.durationMs)}] IWS Log Tracker`;
+      return;
+    }
+
+    stack.innerHTML = metrics.warnings.map((w) => {
+      const icon = w.level === "exceeded"
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+      return `<div class="alert-banner ${w.level}">${icon}<span>${escapeHtml(w.title)}</span><span class="alert-detail mono">${escapeHtml(w.detail)}</span></div>`;
+    }).join("");
+
+    // Tab title prefix
+    const hasExceeded = metrics.warnings.some((w) => w.level === "exceeded");
+    const curMeta = STATE_META[metrics.currentInterval.category] || { short: "" };
+    const prefix = hasExceeded ? "[LIMIT] " : "[WARN] ";
+    document.title = `${prefix}${curMeta.short} ${formatDuration(metrics.currentInterval.durationMs)} — IWS Tracker`;
+
+    // Deduplicated audio & notification alerts
+    for (const w of metrics.warnings) {
+      if (!state.firedWarningKeys.has(w.key)) {
+        state.firedWarningKeys.add(w.key);
+        playAlertChime(w.level);
+        maybeDesktopNotify(w.level === "exceeded" ? "IWS Limit Exceeded" : "IWS Limit Warning", `${w.title} (${w.detail})`);
+      }
+    }
+  }
+
+  function renderTimelineAndHistory(metrics) {
+    const total = Math.max(1, metrics.shiftDurationMs);
+    const barHtml = metrics.intervals.map((iv) => {
+      const pct = Math.max(0.35, (iv.durationMs / total) * 100);
+      const label = (STATE_META[iv.category] || { label: iv.category }).label;
+      const tip = `${label}: ${formatClock(iv.start)} – ${iv.ongoing ? "now" : formatClock(iv.end)} (${formatDuration(iv.durationMs)})`;
+      return `<div class="tl-seg ${iv.category}" style="width:${pct.toFixed(3)}%" title="${escapeHtml(tip)}"></div>`;
+    }).join("");
+    $("timelineBar").innerHTML = barHtml;
+    $("tlStart").textContent = formatClock(metrics.shiftStart);
+    $("tlMid").textContent = state.selectedDate ? `Date: ${state.selectedDate}` : "";
+    $("tlEnd").textContent = metrics.isLive ? "Now" : formatClock(metrics.shiftEnd);
+
+    const filter = $("filterStateSelect").value;
+    const rows = metrics.intervals.filter((iv) => {
+      if (filter === "all") return true;
+      if (filter === "break") return iv.category === "break_short" || iv.category === "break_long";
+      return iv.category === filter;
+    });
+
+    if (rows.length === 0) {
+      $("historyBody").innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center; padding:18px;">No intervals match this filter.</td></tr>';
+      return;
+    }
+
+    $("historyBody").innerHTML = rows.map((iv) => {
+      const meta = STATE_META[iv.category] || { label: iv.category, cls: "idle" };
+      const endText = iv.ongoing ? "Active…" : formatClock(iv.end);
+      return `
+        <tr>
+          <td class="mono">${formatClock(iv.start)}</td>
+          <td class="mono">${endText}</td>
+          <td class="mono"><strong>${formatDuration(iv.durationMs)}</strong></td>
+          <td><span class="state-pill ${meta.cls}">${escapeHtml(meta.label)}</span></td>
+          <td class="mono muted">${escapeHtml(iv.matchedRule)}</td>
+          <td><div class="raw-snippet" title="Click to expand/collapse">${escapeHtml(iv.raw)}</div></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderInspector(iwsDetected) {
+    const q = $("searchLogInput").value.trim().toLowerCase();
+    const onlyMatched = $("chkOnlyMatched").checked;
+    const matchedCount = state.parsedLines.filter((l) => l.category).length;
+    const skipNote = state.skippedSipCount > 0 ? `, ${state.skippedSipCount} SIP skipped` : "";
+    const modeNote = iwsDetected ? " • IWS 8.5 fast-parse" : "";
+    const totalShow = state.totalRawLines > 0 ? state.totalRawLines.toLocaleString() : state.parsedLines.length;
+    $("inspectorStats").textContent = `${totalShow} lines (${matchedCount} events${skipNote}${modeNote})`;
+
+    const filtered = state.parsedLines.filter((l) => {
+      if (onlyMatched && !l.category) return false;
+      if (q && !l.raw.toLowerCase().includes(q)) return false;
+      return true;
+    }).slice(0, 800);
+
+    if (filtered.length === 0) {
+      $("logViewer").innerHTML = '<div style="padding:18px; text-align:center;" class="muted">No matching lines.</div>';
+      return;
+    }
+
+    $("logViewer").innerHTML = filtered.map((l) => {
+      let tag = "Unmatched";
+      let cls = "";
+      if (l.category) {
+        tag = (STATE_META[l.category] || { short: l.category }).short;
+        cls = l.category;
+      } else if (l.ignored) {
+        tag = "Ignored";
+      }
+      return `
+        <div class="log-row ${l.ignored ? "ignored" : ""}">
+          <span class="log-ln">${l.lineNo}</span>
+          <span class="log-tag ${cls}">${escapeHtml(tag)}</span>
+          <span class="log-text">${escapeHtml(l.raw)}</span>
+          <button type="button" class="inline-rule-btn" data-add-rule-line="${l.lineNo}">+ Rule</button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function updateSourceHeader() {
+    const dot = $("sourceDot");
+    const label = $("sourceLabel");
+    if (state.watcherConnected && state.sourceKind === "watcher") {
+      dot.className = "dot live";
+      label.textContent = state.sourceName ? `Live watcher: ${state.sourceName}` : "Live watcher connected";
+    } else if ((state.dirHandle || state.fileHandle) && state.handleTimer) {
+      dot.className = "dot live";
+      label.textContent = `Watching: ${state.sourceName}`;
+    } else if (state.sourceName) {
+      dot.className = state.isDemo ? "dot warn" : "dot live";
+      label.textContent = state.sourceName;
+    } else {
+      dot.className = "dot";
+      label.textContent = "No log loaded";
+    }
+  }
+
+  function updateDateSelector() {
+    const sel = $("shiftDateSelect");
+    if (state.shifts.length <= 1) {
+      sel.classList.add("hidden");
+      return;
+    }
+    sel.classList.remove("hidden");
+    sel.innerHTML = state.shifts.map((s) => `<option value="${s.key}" ${s.key === state.selectedShiftKey ? "selected" : ""}>${escapeHtml(s.label)}</option>`).join("");
+  }
+
+  // Audio & Notifications
+  function ensureAudioCtx() {
+    if (!state.audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      state.audioCtx = new Ctx();
+    }
+    if (state.audioCtx && state.audioCtx.state === "suspended") {
+      state.audioCtx.resume().catch(() => {});
+    }
+    return state.audioCtx;
+  }
+
+  function playAlertChime(level) {
+    if (state.muted) return;
+    try {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = level === "exceeded" ? [660, 520, 660] : [587, 740];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.16 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.15);
+      });
+    } catch {}
+  }
+
+  function maybeDesktopNotify(title, body) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      new Notification(title, { body });
+    } catch {}
+  }
+
+  // Demo Shift Generator
+  function buildDemoLog(scenario) {
+    const now = new Date();
+    const fmt = (minsAgo) => {
+      const d = new Date(now.getTime() - minsAgo * 60000);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.000`;
+    };
+
+    const lines = [
+      `${fmt(260)} DEBUG [4] Genesyslab.Desktop.Modules.Core - TServer connection established (ReadyCheck=true)`,
+      `${fmt(255)} INFO  [1] TServer.EventAgentLogin - Agent DEMO logged in Place=WS-100`,
+      `${fmt(254)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`
+    ];
+
+    if (scenario === "warning") {
+      lines.push(
+        `${fmt(200)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Break 1" (15 min)`,
+        `${fmt(186)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(150)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="System Issue"`,
+        `${fmt(139)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(105)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Lunch" (30 min)`,
+        `${fmt(76)}  INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(40)}  INFO  [1] TServer.EventAgentNotReady - ReasonCode="Not Ready - Offboard"`,
+        `${fmt(18)}  INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(13.5)} INFO [1] TServer.EventAgentNotReady - ReasonCode="Break 2" (15 min)`
+      );
+    } else if (scenario === "exceeded") {
+      lines.push(
+        `${fmt(210)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Break 1" (15 min)`,
+        `${fmt(193)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(165)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Ticket Escalation"`,
+        `${fmt(147)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(115)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Lunch" (30 min)`,
+        `${fmt(82)}  INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(50)}  INFO  [1] TServer.EventAgentNotReady - ReasonCode="Not Ready - Offboard"`,
+        `${fmt(17)}  INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`
+      );
+    } else {
+      lines.push(
+        `${fmt(190)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Break 1" (15 min)`,
+        `${fmt(176)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(130)} INFO  [1] TServer.EventAgentNotReady - ReasonCode="System Issue"`,
+        `${fmt(125)} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+        `${fmt(85)}  INFO  [1] TServer.EventAgentNotReady - ReasonCode="Not Ready - Offboard"`,
+        `${fmt(73)}  INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`
+      );
+    }
+
+    return lines.join("\n");
+  }
+
+  function startDemoShift(scenario) {
+    stopHandleWatch();
+    state.isDemo = true;
+    state.demoScenario = scenario || $("demoScenarioSelect").value || "normal";
+    state.sourceKind = "demo";
+    state.sourceName = `Demo Shift (${state.demoScenario})`;
+    state.firedWarningKeys.clear();
+    state.rawLog = buildDemoLog(state.demoScenario);
+    parseLogText(state.rawLog, state.sourceName, false);
+    showToast("Demo shift started — timers are ticking live.");
+  }
+
+  function appendSimulatedEvent(simType) {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}.000`;
+    const map = {
+      ready: `${stamp} INFO  [1] TServer.EventAgentReady - Agent DEMO state changed to Ready`,
+      break_short: `${stamp} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Break"`,
+      break_long: `${stamp} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Lunch" (30 min)`,
+      not_ready: `${stamp} INFO  [1] TServer.EventAgentNotReady - ReasonCode="System Issue"`,
+      offboard: `${stamp} INFO  [1] TServer.EventAgentNotReady - ReasonCode="Not Ready - Offboard"`,
+      logout: `${stamp} INFO  [1] TServer.EventAgentLogout - Agent DEMO logged out`
+    };
+    const line = map[simType];
+    if (!line) return;
+    state.rawLog = state.rawLog ? `${state.rawLog}\n${line}` : line;
+    parseLogText(state.rawLog, state.sourceName, true);
+    showToast(`Simulated: ${(STATE_META[simType] || { label: simType }).label}`);
+  }
+
+  // File loading & watching (multi-file + folder + showDirectoryPicker)
+  function filterLogFiles(fileList) {
+    const arr = Array.from(fileList || []);
+    let skippedSip = 0;
+    const iwsMatches = [];
+    const genericMatches = [];
+    for (const f of arr) {
+      if (isSipEndpointLog(f.name)) {
+        skippedSip++;
+        continue;
+      }
+      if (isIwsAgentLogName(f.name)) {
+        iwsMatches.push(f);
+      } else if (isGenericLogName(f.name)) {
+        genericMatches.push(f);
+      }
+    }
+    return {
+      files: iwsMatches.length > 0 ? iwsMatches : genericMatches,
+      skippedSipCount: skippedSip
+    };
+  }
+
+  function readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ""));
+      r.onerror = () => reject(r.error || new Error("Read failed"));
+      r.readAsText(file);
+    });
+  }
+
+  async function readMultipleBrowserFiles(fileList, sourceKind) {
+    const { files, skippedSipCount } = filterLogFiles(fileList);
+    if (files.length === 0) {
+      showToast(skippedSipCount > 0 ? `Only SIP endpoint logs found (${skippedSipCount} skipped). Select log.*.log files.` : "No matching log files found.");
+      return;
+    }
+
+    stopHandleWatch();
+    state.isDemo = false;
+    state.sourceKind = sourceKind || (files.length > 1 ? "folder" : "file");
+    state.sourceName = files.length === 1 ? files[0].name : `${files.length} log files`;
+    state.firedWarningKeys.clear();
+    $("lastSyncText").textContent = `Reading ${files.length} file(s)…`;
+
+    try {
+      const loaded = [];
+      for (const f of files.sort((a, b) => a.name.localeCompare(b.name))) {
+        const content = await readFileAsText(f);
+        loaded.push({ name: f.name, content, lastModified: f.lastModified || 0, size: f.size || content.length });
+      }
+      state.rawLog = loaded.length === 1 ? loaded[0].content : "";
+      $("lastSyncText").textContent = `Loaded ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
+      processFileBatch(loaded, false, { skippedSipCount });
+      showToast(`Loaded ${loaded.length} log file(s)${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}.`);
+    } catch {
+      showToast("Could not read one or more log files.");
+    }
+  }
+
+  function stopHandleWatch() {
+    if (state.handleTimer) {
+      clearInterval(state.handleTimer);
+      state.handleTimer = null;
+    }
+    state.dirHandle = null;
+    state.fileHandle = null;
+    state.handleDirSig = "";
+    $("watchHandleLabel").textContent = typeof window.showDirectoryPicker === "function" ? "Watch IWS Folder (Auto)" : "Watch File (Auto)";
+    $("btnWatchHandle").classList.remove("active");
+  }
+
+  async function toggleHandleWatch() {
+    if (state.handleTimer) {
+      stopHandleWatch();
+      updateSourceHeader();
+      showToast("Stopped watching.");
+      return;
+    }
+
+    // Preferred: zero-script Folder Auto-Watch via File System Access API (works on HTTPS GitHub Pages & localhost)
+    if (typeof window.showDirectoryPicker === "function") {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: "read" });
+        state.dirHandle = dirHandle;
+        state.handleDirSig = "";
+
+        const pullDir = async () => {
+          try {
+            const entries = [];
+            let skippedSipCount = 0;
+            for await (const entry of dirHandle.values()) {
+              if (entry.kind !== "file") continue;
+              if (isSipEndpointLog(entry.name)) {
+                skippedSipCount++;
+                continue;
+              }
+              if (isIwsAgentLogName(entry.name) || isGenericLogName(entry.name)) {
+                const file = await entry.getFile();
+                entries.push({ entry, file, isIws: isIwsAgentLogName(entry.name) });
+              }
+            }
+            const iwsOnly = entries.filter((x) => x.isIws);
+            const pool = iwsOnly.length > 0 ? iwsOnly : entries;
+            if (pool.length === 0) {
+              $("lastSyncText").textContent = "No IWS log files in folder…";
+              return;
+            }
+            pool.sort((a, b) => b.file.lastModified - a.file.lastModified);
+            const newestMod = pool[0].file.lastModified;
+            const cutoff = newestMod - 36 * 3600000;
+            const active = pool.filter((x) => x.file.lastModified >= cutoff).sort((a, b) => a.file.name.localeCompare(b.file.name));
+            const sig = active.map((x) => `${x.file.name}|${x.file.lastModified}|${x.file.size}`).join(";");
+            if (sig === state.handleDirSig) {
+              $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
+              return;
+            }
+
+            const prevMap = new Map(state.loadedFiles.map((lf) => [`${lf.name}|${lf.lastModified}|${lf.size}`, lf]));
+            const loaded = [];
+            for (const item of active) {
+              const k = `${item.file.name}|${item.file.lastModified}|${item.file.size}`;
+              if (prevMap.has(k)) {
+                loaded.push(prevMap.get(k));
+              } else {
+                const content = await item.file.text();
+                loaded.push({ name: item.file.name, content, lastModified: item.file.lastModified, size: item.file.size });
+              }
+            }
+            state.handleDirSig = sig;
+            state.isDemo = false;
+            state.sourceKind = "handle";
+            state.sourceName = `${dirHandle.name} (${loaded.length} logs)`;
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${skippedSipCount ? ` (${skippedSipCount} SIP skipped)` : ""}`;
+            processFileBatch(loaded, true, { skippedSipCount });
+          } catch {
+            stopHandleWatch();
+            showToast("Lost access to watched folder.");
+          }
+        };
+
+        await pullDir();
+        state.handleTimer = setInterval(pullDir, 3000);
+        $("watchHandleLabel").textContent = "Stop Watching";
+        $("btnWatchHandle").classList.add("active");
+        updateSourceHeader();
+        showToast(`Watching folder "${dirHandle.name}" every 3s`);
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        // Fall through to single-file picker if directory picker failed/blocked
+      }
+    }
+
+    if (!window.showOpenFilePicker) {
+      showToast("Auto-watch requires Edge/Chrome on GitHub Pages (HTTPS) or localhost.");
+      return;
+    }
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: "Log files", accept: { "text/plain": [".log", ".txt", ".out"] } }]
+      });
+      state.fileHandle = handle;
+      state.handleLastModified = 0;
+      const pull = async () => {
+        try {
+          const f = await handle.getFile();
+          if (f.lastModified !== state.handleLastModified) {
+            state.handleLastModified = f.lastModified;
+            const txt = await f.text();
+            state.isDemo = false;
+            state.sourceKind = "handle";
+            state.sourceName = f.name;
+            state.rawLog = txt;
+            $("lastSyncText").textContent = `Updated ${formatClock(new Date())}`;
+            parseLogText(txt, f.name, true);
+          }
+        } catch {
+          stopHandleWatch();
+          showToast("Lost access to watched file.");
+        }
+      };
+      await pull();
+      state.handleTimer = setInterval(pull, 3000);
+      $("watchHandleLabel").textContent = "Stop Watching";
+      $("btnWatchHandle").classList.add("active");
+      updateSourceHeader();
+      showToast(`Watching ${handle.name} every 3s`);
+    } catch {
+      // User cancelled picker
+    }
+  }
+
+  // Local PowerShell Watcher Integration
+  async function initLocalWatcher() {
+    if (location.protocol !== "http:" && location.protocol !== "https:") {
+      renderDiagnostics();
+      return;
+    }
+    try {
+      const res = await fetch("/api/status", { cache: "no-store" });
+      if (!res.ok) throw new Error("not watcher");
+      const data = await res.json();
+      if (!data.ok) throw new Error("bad status");
+
+      state.watcherConnected = true;
+      populateWatcherUI(data);
+      renderDiagnostics();
+
+      const poll = async () => {
+        if (state.isDemo || state.sourceKind === "paste" || state.sourceKind === "file" || state.sourceKind === "folder" || state.sourceKind === "handle") {
+          return;
+        }
+        try {
+          const qs = new URLSearchParams({ since: state.watcherLastSig });
+          const lr = await fetch(`/api/log?${qs.toString()}`, { cache: "no-store" });
+          if (!lr.ok) {
+            $("lastSyncText").textContent = "Waiting for log file…";
+            return;
+          }
+          const payload = await lr.json();
+          if (payload.unchanged) {
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}`;
+            return;
+          }
+          state.watcherLastSig = payload.signature || "";
+          state.sourceKind = "watcher";
+          if (payload.multiFile && Array.isArray(payload.files)) {
+            const loaded = payload.files.map((f) => ({
+              name: f.name,
+              content: f.content || "",
+              lastModified: Date.parse(f.lastWriteTime || "") || 0,
+              size: f.sizeBytes || (f.content || "").length
+            }));
+            state.sourceName = `${loaded.length} log files`;
+            state.rawLog = "";
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.skippedSipCount ? ` (${payload.skippedSipCount} SIP skipped)` : ""}`;
+            processFileBatch(loaded, true, { skippedSipCount: payload.skippedSipCount || 0 });
+          } else {
+            state.sourceName = payload.fileName || "IWS Log";
+            state.rawLog = payload.content || "";
+            $("lastSyncText").textContent = `Synced ${formatClock(new Date())}${payload.truncated ? " (last 2MB)" : ""}`;
+            parseLogText(state.rawLog, state.sourceName, true);
+          }
+        } catch {
+          $("lastSyncText").textContent = "Watcher disconnected";
+          $("sourceDot").className = "dot error";
+        }
+      };
+
+      await poll();
+      state.watcherTimer = setInterval(poll, 2000);
+    } catch {
+      state.watcherConnected = false;
+      renderDiagnostics();
+    }
+  }
+
+  function populateWatcherUI(status) {
+    $("watcherStatusBadge").textContent = "Connected";
+    $("watcherStatusBadge").className = "metric-badge ok";
+    $("watcherOfflineMsg").classList.add("hidden");
+    $("watcherControls").classList.remove("hidden");
+    $("watchModeSelect").value = status.watchMode || "file";
+    $("watchPathInput").value = status.watchPath || "";
+
+    const foldersEl = $("detectedFoldersList");
+    const folders = Array.isArray(status.detectedIwsFolders) ? status.detectedIwsFolders : [];
+    if (folders.length === 0) {
+      foldersEl.innerHTML = '<span class="muted" style="font-size:12px;">None detected automatically.</span>';
+    } else {
+      foldersEl.innerHTML = folders.map((f) => `<button type="button" class="btn" data-pick-folder="${escapeHtml(f)}" style="font-size:11.5px;">${escapeHtml(f)}</button>`).join("");
+    }
+  }
+
+  async function saveWatcherConfig(mode, path) {
+    try {
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ watchMode: mode, watchPath: path })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "Could not update watcher path.");
+        return;
+      }
+      state.isDemo = false;
+      state.sourceKind = "watcher";
+      state.watcherLastSig = "";
+      state.firedWarningKeys.clear();
+      populateWatcherUI(data);
+      showToast("Watcher updated — syncing live.");
+    } catch {
+      showToast("Failed to reach local watcher.");
+    }
+  }
+
+  async function listWatcherLogs() {
+    const dir = $("watchPathInput").value.trim();
+    try {
+      const qs = dir ? `?dir=${encodeURIComponent(dir)}` : "";
+      const res = await fetch(`/api/list-logs${qs}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "Could not list folder.");
+        return;
+      }
+      $("listedLogsWrap").classList.remove("hidden");
+      if (data.files.length === 0) {
+        $("listedLogsList").innerHTML = '<div class="muted" style="padding:6px;">No .log or .txt files in this folder.</div>';
+        return;
+      }
+      $("listedLogsList").innerHTML = data.files.map((f) => `
+        <button type="button" class="file-chip" data-watch-file="${escapeHtml(f.fullPath)}">
+          <span class="mono">${escapeHtml(f.name)}</span>
+          <span class="muted">${(f.sizeBytes / 1024).toFixed(1)} KB</span>
+        </button>
+      `).join("");
+    } catch {
+      showToast("Could not list folder.");
+    }
+  }
+
+  // Forms: Rules & Settings
+  function populateRulesForm() {
+    for (const key of Object.keys(DEFAULT_RULES)) {
+      const el = $(`rule_${key}`);
+      if (el) el.value = (state.rules[key] || []).join("\n");
+    }
+  }
+
+  function readRulesForm() {
+    const out = {};
+    for (const key of Object.keys(DEFAULT_RULES)) {
+      const el = $(`rule_${key}`);
+      out[key] = el ? el.value.split("\n").map((s) => s.trim()).filter(Boolean) : [];
+    }
+    return out;
+  }
+
+  function populateSettingsForm() {
+    const listEl = $("slotEditorList");
+    listEl.innerHTML = state.settings.breakSlots.map((s, idx) => `
+      <div class="slot-editor-row" data-slot-idx="${idx}">
+        <input type="text" class="slot-lbl" value="${escapeHtml(s.label)}" placeholder="Label" />
+        <input type="number" class="slot-min" min="1" max="180" value="${Number(s.minutes) || 15}" title="Minutes" />
+        <select class="slot-type">
+          <option value="short" ${s.type === "short" ? "selected" : ""}>Short</option>
+          <option value="long" ${s.type === "long" ? "selected" : ""}>Long / Lunch</option>
+        </select>
+        <button type="button" class="btn btn-danger btn-icon" data-remove-slot="${idx}" title="Remove slot">&times;</button>
+      </div>
+    `).join("");
+
+    $("chkAutoClassifyLong").checked = Boolean(state.settings.autoClassifyLongBreak);
+    $("inpLongThreshold").value = Number(state.settings.longBreakThresholdMin) || 18;
+    $("chkCountLogoutBreak").checked = Boolean(state.settings.countLogoutAsBreak);
+    $("inpLogoutMin").value = Number(state.settings.logoutBreakMinMin) ?? 3;
+    $("inpLogoutMax").value = Number(state.settings.logoutBreakMaxMin) ?? 90;
+    $("inpShiftGapHours").value = Number(state.settings.shiftGapHours) || 4;
+    $("parserModeSelect").value = state.settings.parserMode || "auto";
+    $("lim_breakWarnRemain").value = Number(state.settings.activeBreakWarnRemainMin) ?? 2;
+    $("lim_totalBreakWarnPct").value = Number(state.settings.totalBreakWarnPct) ?? 80;
+    $("lim_nrWarnMin").value = Number(state.settings.notReadyWarnMin) ?? 10;
+    $("lim_nrLimitMin").value = Number(state.settings.notReadyLimitMin) ?? 15;
+    $("lim_obWarnMin").value = Number(state.settings.offboardWarnMin) ?? 20;
+    $("lim_obLimitMin").value = Number(state.settings.offboardLimitMin) ?? 30;
+  }
+
+  function readSettingsForm() {
+    const rows = Array.from(document.querySelectorAll(".slot-editor-row"));
+    const breakSlots = rows.map((r, i) => ({
+      label: r.querySelector(".slot-lbl").value.trim() || `Break ${i + 1}`,
+      minutes: Math.max(1, Number(r.querySelector(".slot-min").value) || 15),
+      type: r.querySelector(".slot-type").value === "long" ? "long" : "short"
+    }));
+    return {
+      breakSlots: breakSlots.length > 0 ? breakSlots : deepClone(DEFAULT_SETTINGS.breakSlots),
+      autoClassifyLongBreak: $("chkAutoClassifyLong").checked,
+      longBreakThresholdMin: Math.max(5, Number($("inpLongThreshold").value) || 18),
+      countLogoutAsBreak: $("chkCountLogoutBreak").checked,
+      logoutBreakMinMin: Math.max(1, Number($("inpLogoutMin").value) || 3),
+      logoutBreakMaxMin: Math.max(10, Number($("inpLogoutMax").value) || 90),
+      shiftGapHours: Math.max(1, Number($("inpShiftGapHours").value) || 4),
+      parserMode: $("parserModeSelect").value || "auto",
+      activeBreakWarnRemainMin: Math.max(0, Number($("lim_breakWarnRemain").value) || 0),
+      totalBreakWarnPct: Math.min(100, Math.max(10, Number($("lim_totalBreakWarnPct").value) || 80)),
+      notReadyWarnMin: Math.max(1, Number($("lim_nrWarnMin").value) || 10),
+      notReadyLimitMin: Math.max(1, Number($("lim_nrLimitMin").value) || 15),
+      offboardWarnMin: Math.max(1, Number($("lim_obWarnMin").value) || 20),
+      offboardLimitMin: Math.max(1, Number($("lim_obLimitMin").value) || 30)
+    };
+  }
+
+  function renderDiagnostics() {
+    const hasDir = typeof window.showDirectoryPicker === "function";
+    const hasFile = typeof window.showOpenFilePicker === "function";
+    const items = [
+      { k: "Protocol", v: location.protocol, ok: true },
+      { k: "Folder Auto-Watch", v: hasDir ? "Supported" : "Needs HTTPS / localhost", ok: hasDir },
+      { k: "Live Watcher (PowerShell)", v: state.watcherConnected ? "Connected" : "Not running", ok: state.watcherConnected },
+      { k: "Single File Handle API", v: hasFile ? "Supported" : "Unavailable", ok: hasFile },
+      { k: "Notifications API", v: ("Notification" in window) ? Notification.permission : "Unavailable", ok: ("Notification" in window) && Notification.permission === "granted" }
+    ];
+    $("diagGrid").innerHTML = items.map((it) => `
+      <div class="diag-item">
+        <div class="diag-key">${escapeHtml(it.k)}</div>
+        <div class="diag-val ${it.ok ? "yes" : "no"}">${escapeHtml(it.v)}</div>
+      </div>
+    `).join("");
+  }
+
+  // Export helpers
+  function copySummary() {
+    const m = state.lastMetrics;
+    if (!m) return showToast("Nothing to copy yet.");
+    const lines = [
+      `IWS Shift Summary — ${state.selectedDate}`,
+      `Login Time: ${formatClock(m.shiftStart)}`,
+      `Shift Duration: ${formatDuration(m.shiftDurationMs, true)}`,
+      `Ready Total: ${formatDuration(m.readyMs, true)}`,
+      `Breaks Used: ${formatDuration(m.totalBreakMs)} / ${formatDuration(m.totalAllowanceMs)} (${m.unusedSlotsCount} of ${m.slots.length} left)`,
+      ...m.slots.map((s) => `  - ${s.label}: ${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}`),
+      `Not Ready: ${formatDuration(m.notReadyMs)} / ${formatDuration(m.nrLimitMs)}`,
+      `Not Ready — Offboard: ${formatDuration(m.offboardMs)} / ${formatDuration(m.obLimitMs)}`
+    ];
+    if (m.warnings.length > 0) {
+      lines.push("Warnings:");
+      m.warnings.forEach((w) => lines.push(`  ! ${w.title} (${w.detail})`));
+    }
+    const text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast("Summary copied to clipboard."));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast("Summary copied.");
+    }
+  }
+
+  function exportCsv() {
+    const m = state.lastMetrics;
+    if (!m) return showToast("Nothing to export yet.");
+    const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Date", "Start", "End", "Duration", "Seconds", "State", "MatchedRule", "RawLine"]];
+    for (const iv of m.intervals) {
+      rows.push([
+        state.selectedDate,
+        formatClock(iv.start),
+        iv.ongoing ? "Active" : formatClock(iv.end),
+        formatDuration(iv.durationMs, true),
+        Math.round(iv.durationMs / 1000),
+        (STATE_META[iv.category] || { label: iv.category }).label,
+        iv.matchedRule,
+        iv.raw
+      ]);
+    }
+    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `iws-shift-${state.selectedDate || "export"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("CSV exported.");
+  }
+
+  // Theme & Sound toggles
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    $("iconMoon").classList.toggle("hidden", state.theme === "dark");
+    $("iconSun").classList.toggle("hidden", state.theme !== "dark");
+  }
+
+  function applyMute() {
+    $("iconSoundOn").classList.toggle("hidden", state.muted);
+    $("iconSoundOff").classList.toggle("hidden", !state.muted);
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
+  }
+
+  function reparseLoaded() {
+    if (state.loadedFiles.length > 0) {
+      processFileBatch(state.loadedFiles, true);
+    } else if (state.rawLog) {
+      parseLogText(state.rawLog, state.sourceName, true);
+    }
+  }
+
+  // Wire up events
+  function bindEvents() {
+    if (typeof window.showDirectoryPicker === "function" || typeof window.showOpenFilePicker === "function") {
+      $("btnWatchHandle").classList.remove("hidden");
+      $("watchHandleLabel").textContent = typeof window.showDirectoryPicker === "function" ? "Watch IWS Folder (Auto)" : "Watch File (Auto)";
+    }
+
+    $("btnLoadFile").addEventListener("click", () => $("fileInput").click());
+    $("btnEmptyLoadFiles").addEventListener("click", () => $("fileInput").click());
+    $("btnLoadFolder").addEventListener("click", () => $("folderInput").click());
+    $("btnEmptyLoad").addEventListener("click", () => $("folderInput").click());
+    $("fileInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length > 0) readMultipleBrowserFiles(e.target.files, e.target.files.length > 1 ? "folder" : "file");
+      e.target.value = "";
+    });
+    $("folderInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length > 0) readMultipleBrowserFiles(e.target.files, "folder");
+      e.target.value = "";
+    });
+
+    $("btnWatchHandle").addEventListener("click", toggleHandleWatch);
+    $("btnDemoShift").addEventListener("click", () => startDemoShift($("demoScenarioSelect").value));
+    $("btnEmptyDemo").addEventListener("click", () => startDemoShift("normal"));
+    $("btnResetDemo").addEventListener("click", () => startDemoShift(state.demoScenario));
+    $("btnEmptyPaste").addEventListener("click", () => {
+      switchTab("inspector");
+      $("pasteLogArea").focus();
+    });
+
+    document.querySelectorAll("[data-sim]").forEach((btn) => {
+      btn.addEventListener("click", () => appendSimulatedEvent(btn.dataset.sim));
+    });
+
+    $("btnMute").addEventListener("click", () => {
+      state.muted = !state.muted;
+      localStorage.setItem(STORAGE_KEYS.muted, state.muted ? "1" : "0");
+      applyMute();
+      showToast(state.muted ? "Warning chime muted." : "Warning chime enabled.");
+    });
+
+    $("btnTheme").addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      localStorage.setItem(STORAGE_KEYS.theme, state.theme);
+      applyTheme();
+    });
+
+    $("shiftDateSelect").addEventListener("change", (e) => {
+      state.selectedShiftKey = e.target.value;
+      state.selectedDate = state.selectedShiftKey.slice(0, 10);
+      state.firedWarningKeys.clear();
+      tickAndRender();
+    });
+
+    $("parserModeSelect").addEventListener("change", (e) => {
+      state.settings.parserMode = e.target.value;
+      saveJson(STORAGE_KEYS.settings, state.settings);
+      reparseLoaded();
+      showToast(`Parser mode: ${e.target.value === "auto" ? "Auto (IWS 8.5 + Custom)" : "Custom Rules Only"}`);
+    });
+
+    $("chkForceLive").addEventListener("change", (e) => {
+      state.forceLive = e.target.checked;
+      tickAndRender();
+    });
+
+    $("filterStateSelect").addEventListener("change", () => {
+      if (state.lastMetrics) renderTimelineAndHistory(state.lastMetrics);
+    });
+
+    $("historyBody").addEventListener("click", (e) => {
+      const sn = e.target.closest(".raw-snippet");
+      if (sn) sn.classList.toggle("expanded");
+    });
+
+    $("btnCopySummary").addEventListener("click", copySummary);
+    $("btnExportCsv").addEventListener("click", exportCsv);
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Inspector
+    $("btnParsePaste").addEventListener("click", () => {
+      const txt = $("pasteLogArea").value;
+      if (!txt.trim()) return showToast("Paste some log lines first.");
+      stopHandleWatch();
+      state.isDemo = false;
+      state.sourceKind = "paste";
+      state.sourceName = "Pasted Log";
+      state.rawLog = txt;
+      state.firedWarningKeys.clear();
+      parseLogText(txt, "pasted.log", false);
+      showToast("Pasted log parsed.");
+    });
+
+    $("searchLogInput").addEventListener("input", renderInspector);
+    $("chkOnlyMatched").addEventListener("change", renderInspector);
+
+    $("logViewer").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-add-rule-line]");
+      if (!btn) return;
+      const lineNo = Number(btn.dataset.addRuleLine);
+      const line = state.parsedLines.find((l) => l.lineNo === lineNo);
+      if (!line) return;
+      const reasonMatch = line.raw.match(/ReasonCode\s*=\s*"([^"]+)"/i);
+      const suggestion = reasonMatch ? reasonMatch[1] : line.raw.replace(/^.*?(INFO|DEBUG|WARN|ERROR)\s+/i, "").slice(0, 60).trim();
+      $("modalSnippetInput").value = suggestion;
+      $("ruleModal").classList.add("show");
+    });
+
+    $("btnModalCancel").addEventListener("click", () => $("ruleModal").classList.remove("show"));
+    $("btnModalSave").addEventListener("click", () => {
+      const pattern = $("modalSnippetInput").value.trim();
+      const cat = $("modalCategorySelect").value;
+      if (!pattern) return;
+      if (!Array.isArray(state.rules[cat])) state.rules[cat] = [];
+      if (!state.rules[cat].includes(pattern)) state.rules[cat].push(pattern);
+      saveJson(STORAGE_KEYS.rules, state.rules);
+      populateRulesForm();
+      $("ruleModal").classList.remove("show");
+      reparseLoaded();
+      showToast(`Added rule to ${cat} & re-parsed.`);
+    });
+
+    // Rules Save / Reset / Export / Import
+    $("btnSaveRules").addEventListener("click", () => {
+      state.rules = readRulesForm();
+      saveJson(STORAGE_KEYS.rules, state.rules);
+      state.firedWarningKeys.clear();
+      reparseLoaded();
+      showToast("Rules saved & log re-parsed.");
+    });
+
+    $("btnResetRules").addEventListener("click", () => {
+      state.rules = deepClone(DEFAULT_RULES);
+      saveJson(STORAGE_KEYS.rules, state.rules);
+      populateRulesForm();
+      state.firedWarningKeys.clear();
+      reparseLoaded();
+      showToast("Rules reset to defaults.");
+    });
+
+    $("btnExportRules").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.rules, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "iws-tracker-rules.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $("btnImportRules").addEventListener("click", () => $("importRulesInput").click());
+    $("importRulesInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(String(r.result || "{}"));
+          state.rules = Object.assign(deepClone(DEFAULT_RULES), parsed);
+          saveJson(STORAGE_KEYS.rules, state.rules);
+          populateRulesForm();
+          reparseLoaded();
+          showToast("Rules imported.");
+        } catch {
+          showToast("Invalid rules JSON file.");
+        }
+      };
+      r.readAsText(f);
+      e.target.value = "";
+    });
+
+    // Settings
+    $("btnAddSlot").addEventListener("click", () => {
+      const cur = readSettingsForm();
+      cur.breakSlots.push({ label: `Break ${cur.breakSlots.length + 1}`, minutes: 15, type: "short" });
+      state.settings = cur;
+      populateSettingsForm();
+    });
+
+    $("slotEditorList").addEventListener("click", (e) => {
+      const rm = e.target.closest("[data-remove-slot]");
+      if (!rm) return;
+      const idx = Number(rm.dataset.removeSlot);
+      const cur = readSettingsForm();
+      if (cur.breakSlots.length <= 1) return showToast("At least one break slot is required.");
+      cur.breakSlots.splice(idx, 1);
+      state.settings = cur;
+      populateSettingsForm();
+    });
+
+    $("btnSaveSettings").addEventListener("click", () => {
+      state.settings = readSettingsForm();
+      saveJson(STORAGE_KEYS.settings, state.settings);
+      state.firedWarningKeys.clear();
+      reparseLoaded();
+      showToast("Limits & break slots saved.");
+    });
+
+    $("btnResetSettings").addEventListener("click", () => {
+      state.settings = deepClone(DEFAULT_SETTINGS);
+      saveJson(STORAGE_KEYS.settings, state.settings);
+      populateSettingsForm();
+      state.firedWarningKeys.clear();
+      tickAndRender();
+      showToast("Limits reset to defaults.");
+    });
+
+    $("btnTestSound").addEventListener("click", () => {
+      const wasMuted = state.muted;
+      state.muted = false;
+      playAlertChime("warning");
+      state.muted = wasMuted;
+      showToast("Played warning chime test.");
+    });
+
+    $("btnEnableNotif").addEventListener("click", async () => {
+      if (!("Notification" in window)) return showToast("Notifications not supported here.");
+      const perm = await Notification.requestPermission();
+      renderDiagnostics();
+      showToast(`Notification permission: ${perm}`);
+    });
+
+    // Watcher controls
+    $("btnSaveWatcher").addEventListener("click", () => {
+      saveWatcherConfig($("watchModeSelect").value, $("watchPathInput").value.trim());
+    });
+    $("btnListLogs").addEventListener("click", listWatcherLogs);
+    $("detectedFoldersList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-folder]");
+      if (!btn) return;
+      $("watchModeSelect").value = "folder";
+      $("watchPathInput").value = btn.dataset.pickFolder;
+      listWatcherLogs();
+    });
+    $("listedLogsList").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-watch-file]");
+      if (!btn) return;
+      $("watchModeSelect").value = "file";
+      $("watchPathInput").value = btn.dataset.watchFile;
+      saveWatcherConfig("file", btn.dataset.watchFile);
+    });
+
+    // Drag and Drop
+    let dragCounter = 0;
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragCounter++;
+      $("dropOverlay").classList.add("show");
+    });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("dragleave", () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) $("dropOverlay").classList.remove("show");
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      $("dropOverlay").classList.remove("show");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        readMultipleBrowserFiles(e.dataTransfer.files, e.dataTransfer.files.length > 1 ? "folder" : "file");
+      }
+    });
+
+    // Escape closes modal
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") $("ruleModal").classList.remove("show");
+    });
+  }
+
+  // Boot
+  applyTheme();
+  applyMute();
+  populateRulesForm();
+  populateSettingsForm();
+  renderDiagnostics();
+  bindEvents();
+  initLocalWatcher();
+
+  // Live 1-second clock tick
+  setInterval(() => {
+    if (state.lastMetrics && state.lastMetrics.isLive) {
+      tickAndRender();
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>

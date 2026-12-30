@@ -1,0 +1,23 @@
+2026-12-30 07:59:42.104 INFO  [1] Genesyslab.Desktop.Application.MainWindow - Initializing Interaction Workspace UI shell
+2026-12-30 07:59:45.320 DEBUG [4] Genesyslab.Desktop.Modules.Voice - SIP Endpoint registered sip:agent1042@pbx.internal:5060
+2026-12-30 07:59:50.008 INFO  [4] Genesyslab.Desktop.Modules.Core - TServer connection established (ReadyCheck=true)
+2026-12-30 08:00:02.415 INFO  [1] TServer.EventAgentLogin - Agent 1042 logged in Place=WS-204 Queue=Support_EN
+2026-12-30 08:00:18.902 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 08:04:11.210 DEBUG [7] Genesyslab.Desktop.Modules.Interaction - Call offered ConnID=0084029a8f110023 ANI=5550194
+2026-12-30 08:11:54.009 DEBUG [7] Genesyslab.Desktop.Modules.Interaction - Call released ConnID=0084029a8f110023 Duration=463s
+2026-12-30 08:30:10.500 INFO  [1] Genesyslab.Desktop.Modules.Voice - Heartbeat OK; media channel ready for next interaction
+2026-12-30 09:45:00.112 INFO  [1] TServer.EventAgentNotReady - Agent 1042 ReasonCode="Break 1" (15 min)
+2026-12-30 09:59:00.440 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 10:12:04.881 DEBUG [3] Genesyslab.Desktop.Modules.Stats - Queue stats refreshed: Waiting=2 AgentsAvailable=9
+2026-12-30 10:20:00.000 INFO  [1] TServer.EventAgentNotReady - Agent 1042 ReasonCode="System Issue"
+2026-12-30 10:26:00.250 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 10:45:12.019 DEBUG [4] Genesyslab.Desktop.Modules.Voice - Audio device verified; mic status ok
+2026-12-30 11:00:00.100 INFO  [1] TServer.EventAgentNotReady - Agent 1042 ReasonCode="Not Ready - Offboard"
+2026-12-30 11:18:00.300 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 11:45:33.120 INFO  [9] Genesyslab.Desktop.Modules.Core - ConfigServer sync completed (0 changes)
+2026-12-30 12:15:00.050 INFO  [1] TServer.EventAgentNotReady - Agent 1042 ReasonCode="Lunch" (30 min)
+2026-12-30 12:46:00.200 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 13:05:11.610 DEBUG [2] Genesyslab.Desktop.Modules.Interaction - Email draft autosaved id=draft-9921
+2026-12-30 13:10:00.080 INFO  [1] TServer.EventAgentNotReady - Agent 1042 ReasonCode="Offboard"
+2026-12-30 13:18:00.900 INFO  [1] TServer.EventAgentReady - Agent 1042 state changed to Ready
+2026-12-30 13:29:45.002 DEBUG [4] Genesyslab.Desktop.Modules.Core - Periodic telemetry flushed locally

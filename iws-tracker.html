@@ -1165,8 +1165,8 @@ tr:hover td {
     <button type="button" class="btn" data-sim="ready">Ready</button>
     <button type="button" class="btn" data-sim="break_short">Short Break (15m)</button>
     <button type="button" class="btn" data-sim="break_long">Lunch (30m)</button>
-    <button type="button" class="btn" data-sim="not_ready">Not Ready</button>
-    <button type="button" class="btn" data-sim="offboard">Not Ready — Offboard</button>
+    <button type="button" class="btn" data-sim="not_ready">Not Ready (NR)</button>
+    <button type="button" class="btn" data-sim="offboard">Off-Board</button>
     <button type="button" class="btn" data-sim="logout">Logout</button>
     <button type="button" class="btn" id="btnResetDemo" style="margin-left:auto;">Reset Demo</button>
   </section>
@@ -1232,14 +1232,14 @@ tr:hover td {
       <div class="metric-head">
         <span class="metric-label">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--notready)"><circle cx="12" cy="12" r="9"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
-          Not Ready
+          Not Ready (NR)
         </span>
         <span class="metric-badge ok" id="badgeNotReady">OK</span>
       </div>
       <div class="metric-value mono" id="valNotReady">00:00</div>
       <div class="metric-sub">
         <span id="subNotReadyLimit">Limit: 15:00</span>
-        <span id="subNotReadyLeft">15:00 left</span>
+        <span id="subNotReadyLeft">Excl. Off-Board</span>
       </div>
       <div class="progress-track">
         <div class="progress-fill fill-notready" id="barNotReady" style="width:0%"></div>
@@ -1250,7 +1250,7 @@ tr:hover td {
       <div class="metric-head">
         <span class="metric-label">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--offboard)"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Not Ready — Offboard
+          Off-Board
         </span>
         <span class="metric-badge ok" id="badgeOffboard">OK</span>
       </div>
@@ -1274,6 +1274,55 @@ tr:hover td {
     <div class="slots-row" id="slotsRow"></div>
   </section>
 
+  <!-- Separate Not Ready (NR) vs Off-Board Breakdown -->
+  <section class="two-col hidden" id="nrOffboardSplit">
+    <div class="section-card">
+      <div class="section-head">
+        <h2 style="color:var(--notready);">Not Ready (NR)</h2>
+        <span class="section-meta mono" id="nrSplitMeta">00:00 · 0 intervals</span>
+      </div>
+      <div class="muted" style="font-size:12px; margin-bottom:10px;">Excludes Off-Board &amp; Breaks</div>
+      <div class="table-wrap" style="max-height:220px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="nrSplitBody">
+            <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Not Ready intervals in this shift.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <h2 style="color:var(--offboard);">Off-Board</h2>
+        <span class="section-meta mono" id="obSplitMeta">00:00 · 0 intervals</span>
+      </div>
+      <div class="muted" style="font-size:12px; margin-bottom:10px;">Tracked separately from Not Ready (NR)</div>
+      <div class="table-wrap" style="max-height:220px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th>Action Code</th>
+            </tr>
+          </thead>
+          <tbody id="obSplitBody">
+            <tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Off-Board intervals in this shift.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- Navigation Tabs -->
   <nav class="tabs-nav" role="tablist">
     <button type="button" class="tab-btn active" data-tab="timeline" role="tab">Shift Timeline &amp; History</button>
@@ -1293,8 +1342,8 @@ tr:hover td {
             <option value="break">All Breaks</option>
             <option value="break_short">Short Break (15m)</option>
             <option value="break_long">Lunch (30m)</option>
-            <option value="not_ready">Not Ready</option>
-            <option value="offboard">Not Ready — Offboard</option>
+            <option value="not_ready">Not Ready (NR)</option>
+            <option value="offboard">Off-Board</option>
             <option value="login">Login</option>
             <option value="logout">Logout</option>
           </select>
@@ -1392,7 +1441,7 @@ tr:hover td {
           <textarea id="rule_ignore" rows="2"></textarea>
         </div>
         <div class="field">
-          <label for="rule_offboard">1. Not Ready — Offboard</label>
+          <label for="rule_offboard">1. Off-Board</label>
           <textarea id="rule_offboard" rows="2"></textarea>
         </div>
         <div class="field">
@@ -1404,7 +1453,7 @@ tr:hover td {
           <textarea id="rule_break_short" rows="3"></textarea>
         </div>
         <div class="field">
-          <label for="rule_not_ready">4. Not Ready (General)</label>
+          <label for="rule_not_ready">4. Not Ready (NR)</label>
           <textarea id="rule_not_ready" rows="2"></textarea>
         </div>
         <div class="field">
@@ -1557,10 +1606,10 @@ tr:hover td {
     <div class="field">
       <label for="modalCategorySelect">Category</label>
       <select id="modalCategorySelect">
-        <option value="offboard">1. Not Ready — Offboard</option>
+        <option value="offboard">1. Off-Board</option>
         <option value="break_long">2. Lunch / Long Break (30m)</option>
         <option value="break_short">3. Short Break (15m)</option>
-        <option value="not_ready">4. Not Ready (General)</option>
+        <option value="not_ready">4. Not Ready (NR)</option>
         <option value="logout">5. Logout</option>
         <option value="login">6. Login</option>
         <option value="ready">7. Ready</option>
@@ -1636,7 +1685,7 @@ tr:hover td {
     break_short: { label: "Short Break", short: "Break", cls: "break_short" },
     break_long: { label: "Lunch Break", short: "Lunch", cls: "break_long" },
     not_ready: { label: "Not Ready", short: "Not Ready", cls: "not_ready" },
-    offboard: { label: "Not Ready — Offboard", short: "Offboard", cls: "offboard" },
+    offboard: { label: "Off-Board", short: "Off-Board", cls: "offboard" },
     logout: { label: "Logged Out", short: "Logout", cls: "logout" },
     unlogged: { label: "Earlier Segment", short: "Earlier", cls: "unlogged" }
   };
@@ -2377,7 +2426,7 @@ tr:hover td {
       warnings.push({
         key: "ob-over",
         level: "exceeded",
-        title: `Not Ready — Offboard daily limit exceeded by ${formatDuration(offboardMs - obLimitMs)}`,
+        title: `Off-Board daily limit exceeded by ${formatDuration(offboardMs - obLimitMs)}`,
         detail: `${formatDuration(offboardMs)} / ${formatDuration(obLimitMs)}`
       });
     } else if (offboardMs >= obWarnMs) {
@@ -2385,7 +2434,7 @@ tr:hover td {
       warnings.push({
         key: "ob-warn",
         level: "warning",
-        title: `Not Ready — Offboard approaching daily limit`,
+        title: `Off-Board approaching daily limit`,
         detail: `${formatDuration(offboardMs)} / ${formatDuration(obLimitMs)}`
       });
     }
@@ -2427,6 +2476,7 @@ tr:hover td {
     $("statusStrip").classList.toggle("hidden", !hasData);
     $("kpiGrid").classList.toggle("hidden", !hasData);
     $("slotsCard").classList.toggle("hidden", !hasData);
+    $("nrOffboardSplit").classList.toggle("hidden", !hasData);
     $("simBar").classList.toggle("hidden", !state.isDemo);
 
     updateSourceHeader();
@@ -2502,13 +2552,14 @@ tr:hover td {
     barBreaks.style.width = `${Math.min(100, (metrics.totalBreakMs / metrics.totalAllowanceMs) * 100).toFixed(1)}%`;
     barBreaks.className = `progress-fill ${metrics.breakCardState === "exceeded" ? "fill-danger" : "fill-break"}`;
 
-    // Not Ready Card
+    // Not Ready Card (strictly excluding Off-Board)
+    const nrIntervals = metrics.intervals.filter((iv) => iv.category === "not_ready");
+    const obIntervals = metrics.intervals.filter((iv) => iv.category === "offboard");
     const cardNr = $("cardNotReady");
     cardNr.className = `metric-card ${metrics.nrCardState === "exceeded" ? "state-exceeded" : metrics.nrCardState === "warning" ? "state-warning" : ""}`;
     $("valNotReady").textContent = formatDuration(metrics.notReadyMs);
-    $("subNotReadyLimit").textContent = `Limit: ${formatDuration(metrics.nrLimitMs)}`;
-    const nrLeft = metrics.nrLimitMs - metrics.notReadyMs;
-    $("subNotReadyLeft").textContent = nrLeft >= 0 ? `${formatDuration(nrLeft)} left` : `Over +${formatDuration(Math.abs(nrLeft))}`;
+    $("subNotReadyLimit").textContent = `${nrIntervals.length}× · Limit: ${formatDuration(metrics.nrLimitMs)}`;
+    $("subNotReadyLeft").textContent = "Excl. Off-Board";
     const badgeNr = $("badgeNotReady");
     badgeNr.textContent = metrics.nrCardState === "exceeded" ? "Exceeded" : metrics.nrCardState === "warning" ? "Warning" : "OK";
     badgeNr.className = `metric-badge ${metrics.nrCardState === "exceeded" ? "exceeded" : metrics.nrCardState === "warning" ? "warn" : "ok"}`;
@@ -2516,11 +2567,11 @@ tr:hover td {
     barNr.style.width = `${Math.min(100, (metrics.notReadyMs / metrics.nrLimitMs) * 100).toFixed(1)}%`;
     barNr.className = `progress-fill ${metrics.nrCardState === "exceeded" ? "fill-danger" : "fill-notready"}`;
 
-    // Offboard Card
+    // Off-Board Card (strictly separate from Not Ready)
     const cardOb = $("cardOffboard");
     cardOb.className = `metric-card ${metrics.obCardState === "exceeded" ? "state-exceeded" : metrics.obCardState === "warning" ? "state-warning" : ""}`;
     $("valOffboard").textContent = formatDuration(metrics.offboardMs);
-    $("subOffboardLimit").textContent = `Limit: ${formatDuration(metrics.obLimitMs)}`;
+    $("subOffboardLimit").textContent = `${obIntervals.length}× · Limit: ${formatDuration(metrics.obLimitMs)}`;
     const obLeft = metrics.obLimitMs - metrics.offboardMs;
     $("subOffboardLeft").textContent = obLeft >= 0 ? `${formatDuration(obLeft)} left` : `Over +${formatDuration(Math.abs(obLeft))}`;
     const badgeOb = $("badgeOffboard");
@@ -2533,11 +2584,45 @@ tr:hover td {
     // Break Slots
     renderSlots(metrics);
 
+    // Side-by-side NR vs Off-Board Breakdown
+    renderNrOffboardSplit(nrIntervals, obIntervals, metrics.notReadyMs, metrics.offboardMs);
+
     // Warnings Banner + Sound/Notifications + Title
     renderWarnings(metrics);
 
     // Timeline & History
     renderTimelineAndHistory(metrics);
+  }
+
+  function renderNrOffboardSplit(nrIntervals, obIntervals, notReadyMs, offboardMs) {
+    $("nrSplitMeta").textContent = `${formatDuration(notReadyMs)} · ${nrIntervals.length} interval${nrIntervals.length === 1 ? "" : "s"}`;
+    $("obSplitMeta").textContent = `${formatDuration(offboardMs)} · ${obIntervals.length} interval${obIntervals.length === 1 ? "" : "s"}`;
+
+    if (nrIntervals.length === 0) {
+      $("nrSplitBody").innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Not Ready intervals in this shift.</td></tr>';
+    } else {
+      $("nrSplitBody").innerHTML = nrIntervals.map((iv) => `
+        <tr>
+          <td class="mono">${formatClock(iv.start)}</td>
+          <td class="mono">${iv.ongoing ? "Active…" : formatClock(iv.end)}</td>
+          <td class="mono"><strong>${formatDuration(iv.durationMs)}</strong></td>
+          <td class="mono muted">${escapeHtml(iv.matchedRule || "Not Ready")}</td>
+        </tr>
+      `).join("");
+    }
+
+    if (obIntervals.length === 0) {
+      $("obSplitBody").innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center; padding:16px;">No Off-Board intervals in this shift.</td></tr>';
+    } else {
+      $("obSplitBody").innerHTML = obIntervals.map((iv) => `
+        <tr>
+          <td class="mono">${formatClock(iv.start)}</td>
+          <td class="mono">${iv.ongoing ? "Active…" : formatClock(iv.end)}</td>
+          <td class="mono"><strong>${formatDuration(iv.durationMs)}</strong></td>
+          <td class="mono muted">${escapeHtml(iv.matchedRule || "Off-Board")}</td>
+        </tr>
+      `).join("");
+    }
   }
 
   function renderSlots(metrics) {
@@ -3338,6 +3423,8 @@ tr:hover td {
   function copySummary() {
     const m = state.lastMetrics;
     if (!m) return showToast("Nothing to copy yet.");
+    const nrIntervals = m.intervals.filter((iv) => iv.category === "not_ready");
+    const obIntervals = m.intervals.filter((iv) => iv.category === "offboard");
     const lines = [
       `IWS Shift Summary — ${state.selectedDate}`,
       `Login Time: ${formatClock(m.shiftStart)}`,
@@ -3345,8 +3432,9 @@ tr:hover td {
       `Ready Total: ${formatDuration(m.readyMs, true)}`,
       `Breaks Used: ${formatDuration(m.totalBreakMs)} / ${formatDuration(m.totalAllowanceMs)} (${m.unusedSlotsCount} of ${m.slots.length} left)`,
       ...m.slots.map((s) => `  - ${s.label}: ${formatDuration(s.usedMs)} / ${formatDuration(s.allowanceMs)}`),
-      `Not Ready: ${formatDuration(m.notReadyMs)} / ${formatDuration(m.nrLimitMs)}`,
-      `Not Ready — Offboard: ${formatDuration(m.offboardMs)} / ${formatDuration(m.obLimitMs)}`
+      `Not Ready (NR): ${formatDuration(m.notReadyMs)} / ${formatDuration(m.nrLimitMs)} (${nrIntervals.length} intervals, excl. Off-Board)`,
+      `Off-Board: ${formatDuration(m.offboardMs)} / ${formatDuration(m.obLimitMs)} (${obIntervals.length} intervals)`,
+      ...obIntervals.map((iv) => `  - ${formatClock(iv.start)} → ${iv.ongoing ? "Active" : formatClock(iv.end)} (${formatDuration(iv.durationMs)})`)
     ];
     if (m.warnings.length > 0) {
       lines.push("Warnings:");
